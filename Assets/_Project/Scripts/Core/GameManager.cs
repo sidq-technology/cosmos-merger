@@ -63,6 +63,9 @@ namespace CosmosMerge.Core
         public int DropsRemaining => (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0)
             ? Mathf.Max(0, ActiveLevel.maxDrops - DropsUsed)
             : -1;
+        public float LevelTimeRemaining { get; private set; }
+        public bool HasActiveTimer => Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.timeLimitSeconds > 0.1f;
+        public bool EndedByTimeout { get; private set; }
 
         public IReadOnlyList<ThemeConfig> AvailableThemes => availableThemes;
         public IReadOnlyList<MergeItem> ActiveItems => _activeItems;
@@ -76,10 +79,12 @@ namespace CosmosMerge.Core
         public event Action<MergeTierData, bool> OnTierDiscovered; // tier, isFirstEver
         public event Action<ThemeConfig> OnThemeChanged;
         public event Action OnLevelProgressChanged;
+        public event Action<float> OnTimerChanged;
         public event Action OnFirstDropCompleted;
 
         private float _lastMergeTime = -10f;
         private float _lastDropTime = -10f;
+        private int _lastTickSecond = -1;
         private bool _waitingOutOfMovesCheck;
         private PhysicsMaterial2D _orbPhysicsMaterial;
 
@@ -113,7 +118,29 @@ namespace CosmosMerge.Core
 
         private void Update()
         {
-            if (State != GameState.Playing || !_waitingOutOfMovesCheck) return;
+            if (State != GameState.Playing) return;
+
+            if (HasActiveTimer && LevelTimeRemaining > 0f)
+            {
+                LevelTimeRemaining = Mathf.Max(0f, LevelTimeRemaining - Time.deltaTime);
+                int sec = Mathf.CeilToInt(LevelTimeRemaining);
+                if (sec != _lastTickSecond)
+                {
+                    _lastTickSecond = sec;
+                    OnTimerChanged?.Invoke(LevelTimeRemaining);
+                    if (sec > 0 && sec <= 10)
+                        AudioManager.Instance?.PlayTimerTick(sec <= 5);
+                }
+
+                if (LevelTimeRemaining <= 0f)
+                {
+                    EndedByTimeout = true;
+                    TriggerGameOver();
+                    return;
+                }
+            }
+
+            if (!_waitingOutOfMovesCheck) return;
             if (Mode != GameMode.AdventureLevel || ActiveLevel == null || ActiveLevel.maxDrops <= 0)
             {
                 _waitingOutOfMovesCheck = false;
@@ -215,6 +242,9 @@ namespace CosmosMerge.Core
             LevelTargetsReached = 0;
             LastEarnedStars = 0;
             _waitingOutOfMovesCheck = false;
+            EndedByTimeout = false;
+            _lastTickSecond = -1;
+            LevelTimeRemaining = HasActiveTimer ? ActiveLevel.timeLimitSeconds : 0f;
             HasUsedReviveThisRun = false;
             Time.timeScale = 1f;
 
@@ -226,6 +256,7 @@ namespace CosmosMerge.Core
             SetState(GameState.Playing);
             OnScoreChanged?.Invoke(Score, BestScore, false);
             OnLevelProgressChanged?.Invoke();
+            OnTimerChanged?.Invoke(LevelTimeRemaining);
 
             if (dropController != null)
                 dropController.PrepareNextItem(PopAndRollNextTier());
@@ -363,6 +394,14 @@ namespace CosmosMerge.Core
             HasUsedReviveThisRun = true;
             _waitingOutOfMovesCheck = false;
 
+            if (EndedByTimeout || (HasActiveTimer && LevelTimeRemaining <= 5f))
+            {
+                LevelTimeRemaining = Mathf.Max(LevelTimeRemaining, 0f) + 30f;
+                EndedByTimeout = false;
+                _lastTickSecond = -1;
+                OnTimerChanged?.Invoke(LevelTimeRemaining);
+            }
+
             if (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0 && DropsUsed >= ActiveLevel.maxDrops)
             {
                 // Grant +5 extra drops when revived on a move-limited level
@@ -436,9 +475,11 @@ namespace CosmosMerge.Core
                     rb.AddForce(Vector2.up * 1.4f, ForceMode2D.Impulse);
 
                 var tierData = ActiveTheme.GetTier(nextTierIndex);
-                AddScore(tierData.scoreValue * (ComboCount > 2 ? 2 : 1));
+                int earnedPts = tierData.scoreValue * (ComboCount > 2 ? 2 : 1);
+                AddScore(earnedPts);
                 float vfxScale = 0.85f + nextTierIndex * 0.11f;
                 vfxController?.PlayBurst(midPoint, tierData.primaryColor, 12 + nextTierIndex * 2, vfxScale);
+                vfxController?.PlayFloatingScore(midPoint, earnedPts, ComboCount);
                 if (nextTierIndex >= 5)
                     vfxController?.ShakeCamera(0.08f, 0.14f);
 
@@ -482,8 +523,10 @@ namespace CosmosMerge.Core
             {
                 // Max tier + max tier vanishes with mega bonus!
                 var maxTier = ActiveTheme.GetTier(currentTier);
-                AddScore(maxTier.scoreValue * 2);
+                int megaPts = maxTier.scoreValue * 2;
+                AddScore(megaPts);
                 vfxController?.PlayBurst(midPoint, Palette.AccentGold, 32, 1.85f);
+                vfxController?.PlayFloatingScore(midPoint, megaPts, ComboCount);
                 vfxController?.ShakeCamera(0.16f, 0.28f);
                 AudioManager.Instance?.PlayDiscoverySting();
 

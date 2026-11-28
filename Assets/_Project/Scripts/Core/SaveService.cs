@@ -23,8 +23,9 @@ namespace CosmosMerge.Core
         public long lastDailyClaimUtcTicks;
         public bool hasCompletedFirstDropTutorial;
         public bool hapticsEnabled = true;
-        public float musicVolume = 0.65f;
-        public float sfxVolume = 0.85f;
+        public bool isMusicMuted;
+        public float musicVolume = 0.78f;
+        public float sfxVolume = 0.88f;
         public bool isVipActive;
         public int gamesPlayed;
         // Legacy fields preserved only for backward JsonUtility compatibility

@@ -110,18 +110,28 @@ namespace CosmosMerge.UI
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = size;
             rt.anchoredPosition = pos;
 
-            var bg = CreateRoundedPanel(rt, "Background", new Vector2(0.5f, 0.5f), size, Palette.SpaceDeep, 18);
+            var bg = CreateRoundedPanel(rt, "Background", new Vector2(0.5f, 0.5f), size, Palette.SpaceDeep, 14);
             bg.GetComponent<Image>().raycastTarget = false;
 
             var fillArea = CreateEmptyRect(rt, "Fill Area", Vector2.zero, Vector2.one);
-            var fill = CreateRoundedPanel(fillArea, "Fill", new Vector2(0.5f, 0.5f), size, Palette.NeonCyan, 18);
+            var fill = CreateRoundedPanel(fillArea, "Fill", Vector2.zero, Vector2.zero, Palette.NeonCyan, 14);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.pivot = new Vector2(0.5f, 0.5f);
+            fill.sizeDelta = Vector2.zero;
+            fill.anchoredPosition = Vector2.zero;
             fill.GetComponent<Image>().raycastTarget = false;
 
             var handleArea = CreateEmptyRect(rt, "Handle Slide Area", Vector2.zero, Vector2.one);
-            var handle = CreateRoundedPanel(handleArea, "Handle", new Vector2(0.5f, 0.5f), new Vector2(44f, 44f), Palette.UiTextPrimary, 22);
+            handleArea.offsetMin = new Vector2(16f, 0f);
+            handleArea.offsetMax = new Vector2(-16f, 0f);
+            var handle = CreateRoundedPanel(handleArea, "Handle", new Vector2(0.5f, 0.5f), new Vector2(38f, 38f), Palette.UiTextPrimary, 19);
 
             var slider = go.AddComponent<Slider>();
             slider.fillRect = fill;

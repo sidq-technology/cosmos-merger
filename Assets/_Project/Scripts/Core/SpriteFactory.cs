@@ -246,6 +246,67 @@ namespace CosmosMerge.Core
             return sp;
         }
 
+        public static Sprite GetTwinkleStarSprite()
+        {
+            const string key = "twinkle_star_4pt";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = Mathf.Abs((y - half) / half);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = Mathf.Abs((x - half) / half);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float cross = Mathf.Exp(-(nx * 9.5f + ny * 2.4f)) + Mathf.Exp(-(ny * 9.5f + nx * 2.4f));
+                    float core = Mathf.Exp(-r * 5.2f);
+                    float a = Mathf.Clamp01((cross * 0.95f + core * 0.85f) * Mathf.Clamp01((1f - r) * 4f));
+                    px[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite GetGearIconSprite()
+        {
+            const string key = "ui_gear_icon";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 96;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - half) / (half * 0.92f);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / (half * 0.92f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = Mathf.Atan2(ny, nx);
+                    float teeth = Mathf.Clamp01(Mathf.Cos(a * 8f) * 2.4f + 0.5f);
+                    float outerR = Mathf.Lerp(0.68f, 0.92f, teeth);
+                    float ring = Mathf.Clamp01((outerR - r) * 18f) * Mathf.Clamp01((r - 0.30f) * 18f);
+                    px[y * size + x] = new Color(1f, 1f, 1f, ring);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            Cache[key] = sp;
+            return sp;
+        }
+
         public static Sprite BuildGlossyFruitSpriteHighRes(MergeTierData tier, int size = 256)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)

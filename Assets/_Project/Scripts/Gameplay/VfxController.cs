@@ -1,5 +1,6 @@
 using System.Collections;
 using CosmosMerge.Core;
+using TMPro;
 using UnityEngine;
 
 namespace CosmosMerge.Gameplay
@@ -158,33 +159,86 @@ namespace CosmosMerge.Gameplay
             renderer.material = mat;
         }
 
+        public void PlayFloatingScore(Vector3 worldPos, int points, int combo = 1)
+        {
+            if (points <= 0) return;
+            StartCoroutine(FloatingScoreRoutine(worldPos, points, combo));
+        }
+
+        private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int points, int combo)
+        {
+            var go = new GameObject("VFX_ScorePopup");
+            go.transform.position = new Vector3(worldPos.x, worldPos.y + 0.15f, 0f);
+            var tmp = go.AddComponent<TextMeshPro>();
+            tmp.text = combo >= 2 ? $"+{points}\nx{combo}!" : $"+{points}";
+            tmp.fontSize = combo >= 2 ? 4.4f : 3.6f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = combo >= 2 ? Palette.AccentGold : Color.white;
+            tmp.sortingOrder = 55;
+
+            Vector3 startPos = go.transform.position;
+            Vector3 endPos = startPos + new Vector3(0f, 0.95f, 0f);
+            float duration = 0.72f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float ease = 1f - (1f - t) * (1f - t);
+                go.transform.position = Vector3.Lerp(startPos, endPos, ease);
+                float scale = t < 0.2f ? Mathf.Lerp(0.55f, 1.18f, t / 0.2f) : Mathf.Lerp(1.18f, 0.95f, (t - 0.2f) / 0.8f);
+                go.transform.localScale = Vector3.one * scale;
+                Color c = tmp.color;
+                c.a = t < 0.65f ? 1f : Mathf.Clamp01(1f - (t - 0.65f) / 0.35f);
+                tmp.color = c;
+                yield return null;
+            }
+            Destroy(go);
+        }
+
         private void EnsureAmbientMotes()
         {
             if (_ambientMotes != null) return;
 
             var go = new GameObject("VFX_CosmicMotes");
             go.transform.SetParent(transform);
-            go.transform.position = new Vector3(0f, 0.5f, 0f);
+            go.transform.position = new Vector3(0f, 0.35f, 0f);
             _ambientMotes = go.AddComponent<ParticleSystem>();
             var main = _ambientMotes.main;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
-            main.startColor = new Color(Palette.UiTextPrimary.r, Palette.UiTextPrimary.g, Palette.UiTextPrimary.b, 0.22f);
-            main.maxParticles = 28;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(3.2f, 5.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.34f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.34f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1f, 0.95f, 0.75f, 0.92f),
+                new Color(Palette.NeonCyan.r, Palette.NeonCyan.g, Palette.NeonCyan.b, 0.92f));
+            main.maxParticles = 50;
 
             var emission = _ambientMotes.emission;
-            emission.rateOverTime = 4f;
+            emission.rateOverTime = 9.5f;
+
+            var colOverLifetime = _ambientMotes.colorOverLifetime;
+            colOverLifetime.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Palette.AccentGold, 0.5f), new GradientColorKey(Palette.NeonCyan, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.35f), new GradientAlphaKey(0.35f, 0.65f), new GradientAlphaKey(0.9f, 0.8f), new GradientAlphaKey(0f, 1f) });
+            colOverLifetime.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var sizeOverLifetime = _ambientMotes.sizeOverLifetime;
+            sizeOverLifetime.enabled = true;
+            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f,
+                new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.45f, 1.15f), new Keyframe(0.7f, 0.6f), new Keyframe(0.85f, 1.05f), new Keyframe(1f, 0f)));
 
             var shape = _ambientMotes.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(5.6f, 9.5f, 0.1f);
+            shape.scale = new Vector3(6.4f, 11.2f, 0.1f);
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sortingOrder = 1;
+            renderer.sortingOrder = -5;
             var mat = new Material(Shader.Find("Sprites/Default"));
-            mat.mainTexture = SpriteFactory.GetSoftGlowSprite().texture;
+            mat.mainTexture = SpriteFactory.GetTwinkleStarSprite().texture;
             renderer.material = mat;
         }
     }

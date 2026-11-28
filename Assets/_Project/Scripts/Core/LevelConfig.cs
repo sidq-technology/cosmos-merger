@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace CosmosMerge.Core
 {
@@ -24,11 +25,26 @@ namespace CosmosMerge.Core
         public float orbBounciness = 0.16f;
         public int[] preSpawnTiers;
         public bool hasFrozenOrb;
+        public float timeLimitSeconds; // 0 = relaxed (no timer)
         public int coinReward = 50;
+
+        /// <summary>
+        /// Computes fair, complexity-scaled countdown seconds:
+        /// Level 1-2 stay relaxed (0s); Level 3-30 scale with target tier, freeze, and boss complexity.
+        /// </summary>
+        public static float ComputeTimeLimitForLevel(LevelConfig lvl)
+        {
+            if (lvl == null || lvl.levelNumber <= 2) return 0f;
+            float baseSec = 60f + lvl.targetTierIndex * 11f;
+            if (lvl.targetCount > 1) baseSec += 20f;
+            if (lvl.hasFrozenOrb) baseSec += 15f;
+            if (lvl.jarWidthScale < 0.95f) baseSec += 10f;
+            return Mathf.Clamp(Mathf.Round(baseSec / 5f) * 5f, 95f, 210f);
+        }
 
         public static List<LevelConfig> BuildDefaultCampaignLevels()
         {
-            return new List<LevelConfig>
+            var list = new List<LevelConfig>
             {
                 // World 1: Solar System Adventure (Levels 1 - 10)
                 new LevelConfig
@@ -246,6 +262,9 @@ namespace CosmosMerge.Core
                     preSpawnTiers = new[] { 2, 3, 1 }, hasFrozenOrb = true, coinReward = 450
                 }
             };
+            for (int i = 0; i < list.Count; i++)
+                list[i].timeLimitSeconds = ComputeTimeLimitForLevel(list[i]);
+            return list;
         }
     }
 }

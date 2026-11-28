@@ -25,13 +25,15 @@ namespace CosmosMerge.Audio
         private AudioClip _shakeClip;
         private AudioClip _winClip;
         private AudioClip _iceBreakClip;
+        private AudioClip _timerTickClip;
         private AudioClip _gameOverClip;
         private AudioClip _ambientClip;
 
         private float _lastTapTime = -10f;
 
-        public float MusicVolume { get; private set; } = 0.65f;
-        public float SfxVolume { get; private set; } = 0.85f;
+        public float MusicVolume { get; private set; } = 0.78f;
+        public float SfxVolume { get; private set; } = 0.88f;
+        public bool IsMusicMuted { get; private set; }
         public bool HapticsEnabled { get; private set; } = true;
 
         private void Awake()
@@ -62,6 +64,7 @@ namespace CosmosMerge.Audio
             {
                 MusicVolume = SaveService.Instance.Data.musicVolume;
                 SfxVolume = SaveService.Instance.Data.sfxVolume;
+                IsMusicMuted = SaveService.Instance.Data.isMusicMuted;
                 HapticsEnabled = SaveService.Instance.Data.hapticsEnabled;
             }
             ApplyVolumes();
@@ -99,6 +102,17 @@ namespace CosmosMerge.Audio
         {
             HapticsEnabled = enabled;
             SaveService.Instance?.SetHapticsEnabled(enabled);
+        }
+
+        public void ToggleMusicMuted()
+        {
+            IsMusicMuted = !IsMusicMuted;
+            ApplyVolumes();
+            if (SaveService.Instance != null)
+            {
+                SaveService.Instance.Data.isMusicMuted = IsMusicMuted;
+                SaveService.Instance.SaveLocal(false);
+            }
         }
 
         public void TriggerHaptic(int milliseconds = 12, int amplitude = 90)
@@ -213,10 +227,19 @@ namespace CosmosMerge.Audio
             _sfxSource.PlayOneShot(_gameOverClip, SfxVolume * 0.75f);
         }
 
+        public void PlayTimerTick(bool urgent = false)
+        {
+            if (_timerTickClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = urgent ? 1.25f : 1.0f;
+            _sfxSource.PlayOneShot(_timerTickClip, SfxVolume * 0.45f);
+        }
+
         private void ApplyVolumes()
         {
-            if (_musicSource != null) _musicSource.volume = MusicVolume * 0.25f;
-            if (_sfxSource != null) _sfxSource.volume = 1f;
+            if (_musicSource != null)
+                _musicSource.volume = IsMusicMuted ? 0f : MusicVolume * 0.68f;
+            if (_sfxSource != null)
+                _sfxSource.volume = 1f;
         }
 
         private void BuildAllClips()
@@ -226,11 +249,12 @@ namespace CosmosMerge.Audio
             _discoveryClip = CreateTriadClip("SFX_Discovery", new[] { 523.25f, 659.25f, 783.99f }, 0.10f, 0.40f);
             _winClip = CreateTriadClip("SFX_LevelWin", new[] { 523.25f, 659.25f, 783.99f, 1046.50f }, 0.11f, 0.45f);
             _iceBreakClip = CreateTriadClip("SFX_IceBreak", new[] { 1318.5f, 1760f, 2093f }, 0.055f, 0.40f);
+            _timerTickClip = CreateWoodTapClip("SFX_TimerTick", 0.03f, 880f, 660f, 0.28f);
             _clickClip = CreateSweepClip("SFX_Click", 0.036f, 960f, 540f, 0.32f);
             _tapClip = CreateWoodTapClip("SFX_CollisionTap", 0.044f, 440f, 155f, 0.48f);
             _shakeClip = CreateNoiseBurstClip("SFX_Shake", 0.24f, 0.35f);
             _gameOverClip = CreateTriadClip("SFX_GameOver", new[] { 392f, 329.63f, 261.63f }, 0.16f, 0.36f);
-            _ambientClip = CreateAmbientBed("BGM_CosmicBed", 8.0f);
+            _ambientClip = CreateAmbientBed("BGM_CosmicBed", 16.0f);
         }
 
         private static AudioClip CreateWoodTapClip(string name, float duration, float fStart, float fEnd, float gain)
@@ -357,26 +381,41 @@ namespace CosmosMerge.Audio
         {
             int count = Mathf.CeilToInt(SampleRate * duration);
             float[] data = new float[count];
-            float[] arpNotes = { 220f, 261.63f, 329.63f, 392f, 440f, 392f, 329.63f, 293.66f };
-            float noteLen = duration / arpNotes.Length;
+            // 16-beat cheerful melodic cosmic progression (Am - F - C - G)
+            float[] melody =
+            {
+                440.00f, 523.25f, 659.25f, 523.25f,
+                349.23f, 440.00f, 523.25f, 659.25f,
+                523.25f, 659.25f, 783.99f, 659.25f,
+                392.00f, 493.88f, 587.33f, 493.88f
+            };
+            float[] bassRoots = { 110.00f, 87.31f, 130.81f, 98.00f };
+            float noteLen = duration / melody.Length;
+            float beatLen = duration / 32f;
             int fade = (int)(SampleRate * 0.2f);
 
             for (int i = 0; i < count; i++)
             {
                 float sec = (float)i / SampleRate;
-                int noteIdx = Mathf.Clamp((int)(sec / noteLen), 0, arpNotes.Length - 1);
-                float noteT = (sec - noteIdx * noteLen) / noteLen;
-                float noteEnv = Mathf.Sin(Mathf.Clamp01(noteT) * Mathf.PI);
+                int noteIdx = Mathf.Clamp((int)(sec / noteLen), 0, melody.Length - 1);
+                int barIdx = Mathf.Clamp(noteIdx / 4, 0, bassRoots.Length - 1);
 
-                float arp = Mathf.Sin(2f * Mathf.PI * arpNotes[noteIdx] * sec) * noteEnv * 0.11f;
-                float bass = Mathf.Sin(2f * Mathf.PI * 110f * sec) * 0.08f;
-                float sub = Mathf.Sin(2f * Mathf.PI * 164.81f * sec) * 0.04f;
+                float noteT = (sec - noteIdx * noteLen) / noteLen;
+                float pluck = Mathf.Exp(-noteT * 2.6f) * Mathf.Sin(Mathf.Clamp01(noteT * 6f) * Mathf.PI * 0.5f);
+
+                float beatT = (sec % beatLen) / beatLen;
+                float kick = Mathf.Exp(-beatT * 9f) * Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(95f, 48f, beatT) * beatT) * 0.16f;
+
+                float lead = (Mathf.Sin(2f * Mathf.PI * melody[noteIdx] * sec) * 0.72f +
+                              Mathf.Sin(4f * Mathf.PI * melody[noteIdx] * sec) * 0.28f) * pluck * 0.28f;
+                float pad = Mathf.Sin(2f * Mathf.PI * bassRoots[barIdx] * sec) * 0.18f +
+                            Mathf.Sin(2f * Mathf.PI * (bassRoots[barIdx] * 1.5f) * sec) * 0.10f;
 
                 float loopEnv = 1f;
                 if (i < fade) loopEnv = (float)i / fade;
                 else if (i > count - fade) loopEnv = (float)(count - i) / fade;
 
-                data[i] = (arp + bass + sub) * loopEnv;
+                data[i] = Mathf.Clamp((lead + pad + kick) * loopEnv, -0.85f, 0.85f);
             }
 
             var clip = AudioClip.Create(name, count, 1, SampleRate, false);

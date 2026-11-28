@@ -51,10 +51,14 @@ namespace CosmosMerge.UI
         private TextMeshProUGUI _hudGoalValue;
         private TextMeshProUGUI _hudCoinsText;
         private TextMeshProUGUI _hudDropsText;
+        private TextMeshProUGUI _hudTimerText;
         private UnityEngine.UI.Image _hudGoalIcon;
+        private UnityEngine.UI.Image _hudBannerGoalIcon;
+        private TextMeshProUGUI _hudBannerGoalText;
         private readonly UnityEngine.UI.Image[] _queueImages = new UnityEngine.UI.Image[3];
         private readonly TextMeshProUGUI[] _powerCostLabels = new TextMeshProUGUI[4];
         private RectTransform _evolutionRow;
+        private TextMeshProUGUI _bottomThemeLabel;
 
         // Discovery Toast
         private TextMeshProUGUI _toastTitleText;
@@ -82,6 +86,7 @@ namespace CosmosMerge.UI
         private TextMeshProUGUI _vipPriceBtnLabel;
         private UnityEngine.UI.Slider _musicSlider;
         private UnityEngine.UI.Slider _sfxSlider;
+        private TextMeshProUGUI _musicMuteBtnLabel;
         private TextMeshProUGUI _hapticsBtnLabel;
 
         private Coroutine _toastRoutine;
@@ -156,6 +161,7 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTierDiscovered += HandleTierDiscovered;
                 GameManager.Instance.OnThemeChanged += HandleThemeChanged;
                 GameManager.Instance.OnLevelProgressChanged += HandleLevelProgressChanged;
+                GameManager.Instance.OnTimerChanged += HandleTimerChanged;
                 GameManager.Instance.OnFirstDropCompleted += HandleFirstDropCompleted;
             }
             if (SaveService.Instance != null)
@@ -175,6 +181,7 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTierDiscovered -= HandleTierDiscovered;
                 GameManager.Instance.OnThemeChanged -= HandleThemeChanged;
                 GameManager.Instance.OnLevelProgressChanged -= HandleLevelProgressChanged;
+                GameManager.Instance.OnTimerChanged -= HandleTimerChanged;
                 GameManager.Instance.OnFirstDropCompleted -= HandleFirstDropCompleted;
             }
             if (SaveService.Instance != null)
@@ -365,98 +372,152 @@ namespace CosmosMerge.UI
         {
             var panel = UiKit.CreateEmptyRect(root, "HudPanel", Vector2.zero, Vector2.one);
 
-            // 1. Compact Top Status Strip
-            var topBar = UiKit.CreateRoundedPanel(panel, "TopStatusStrip", new Vector2(0.5f, 1f), new Vector2(1010f, 92f), Palette.UiPanel, 24);
-            topBar.anchoredPosition = new Vector2(0f, -64f);
+            // 1. Stylized Header Bar: Level Crest + BIG Points Card + Timer/Coins + Pause
+            var topBar = UiKit.CreateNeonBorderPanel(panel, "TopStatusStrip", new Vector2(0.5f, 1f),
+                new Vector2(1020f, 106f), Palette.SpaceVioletDeep, Palette.UiBorder, 24);
+            topBar.anchoredPosition = new Vector2(0f, -22f);
 
-            _hudPrimaryLabel = UiKit.CreateTmp(topBar, "ScoreCaption", "LEVEL 1", 18f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(-385f, 22f), new Vector2(200f, 24f));
-            _hudPrimaryValue = UiKit.CreateTmp(topBar, "ScoreValue", "0", 36f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(-385f, -14f), new Vector2(200f, 44f));
+            // Left: Stylized Level Crest
+            var lvlCrest = UiKit.CreateNeonBorderPanel(topBar, "LevelCrest", new Vector2(0.5f, 0.5f),
+                new Vector2(204f, 84f), Palette.UiPanelElevated, Palette.NeonCyan, 20);
+            lvlCrest.anchoredPosition = new Vector2(-390f, 0f);
+            _hudPrimaryLabel = UiKit.CreateTmp(lvlCrest, "LevelCaption", "LVL 1", 28f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(0f, 16f), new Vector2(180f, 34f));
+            _hudDropsText = UiKit.CreateTmp(lvlCrest, "HudDrops", "FREE DROPS", 17f, FontStyles.Bold, Palette.UiTextMuted,
+                new Vector2(0f, -18f), new Vector2(180f, 24f));
 
-            _hudGoalLabel = UiKit.CreateTmp(topBar, "GoalLabel", "TARGET", 18f, FontStyles.Bold, Palette.UiTextMuted,
-                new Vector2(-120f, 22f), new Vector2(240f, 24f));
-            _hudGoalValue = UiKit.CreateTmp(topBar, "GoalVal", "Mars (0/1)", 24f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(-120f, -14f), new Vector2(270f, 38f));
-            _hudGoalIcon = UiKit.CreateIconImage(topBar, "GoalIcon", SpriteFactory.GetStarSprite(), new Vector2(40f, -2f), new Vector2(54f, 54f));
+            // Center-Left: BIG Hero Points Counter
+            var scoreCrest = UiKit.CreateNeonBorderPanel(topBar, "PointsCrest", new Vector2(0.5f, 0.5f),
+                new Vector2(292f, 88f), Palette.UiPanel, Palette.AccentGold, 22);
+            scoreCrest.anchoredPosition = new Vector2(-126f, 0f);
+            _hudGoalLabel = UiKit.CreateTmp(scoreCrest, "PointsCaption", "POINTS", 17f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(-46f, 24f), new Vector2(170f, 22f));
+            _hudPrimaryValue = UiKit.CreateTmp(scoreCrest, "ScoreValue", "0", 46f, FontStyles.Bold, Color.white,
+                new Vector2(-46f, -12f), new Vector2(180f, 52f));
+            _hudGoalIcon = UiKit.CreateIconImage(scoreCrest, "GoalIcon", SpriteFactory.GetStarSprite(), new Vector2(92f, 12f), new Vector2(40f, 40f));
+            _hudGoalValue = UiKit.CreateTmp(scoreCrest, "GoalVal", "BEST 0", 16f, FontStyles.Bold, Palette.SuccessMint,
+                new Vector2(88f, -23f), new Vector2(98f, 22f));
 
-            _hudCoinsText = UiKit.CreateTmp(topBar, "HudCoins", "150", 28f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(200f, 10f), new Vector2(160f, 38f));
-            _hudDropsText = UiKit.CreateTmp(topBar, "HudDrops", "UNLIMITED", 18f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(200f, -22f), new Vector2(190f, 26f));
+            // Center-Right: Level Timer Pill & Coins
+            var timerPill = UiKit.CreateNeonBorderPanel(topBar, "TimerPill", new Vector2(0.5f, 0.5f),
+                new Vector2(220f, 84f), Palette.UiPanelElevated, Palette.NeonMagenta, 20);
+            timerPill.anchoredPosition = new Vector2(146f, 0f);
+            _hudTimerText = UiKit.CreateTmp(timerPill, "HudTimer", "RELAXED", 28f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(0f, 15f), new Vector2(200f, 34f));
+            _hudCoinsText = UiKit.CreateTmp(timerPill, "HudCoins", "150 COINS", 20f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, -18f), new Vector2(200f, 26f));
 
             UiKit.CreateActionButton(topBar, "PauseButton", "II", Palette.UiPanelElevated, Palette.UiTextPrimary,
-                new Vector2(435f, 0f), new Vector2(78f, 70f), () => GameManager.Instance?.PauseRun(), 28f);
+                new Vector2(436f, 0f), new Vector2(84f, 80f), () => GameManager.Instance?.PauseRun(), 30f);
 
-            // 2. Top 4-Card Cosmic Power-Up Dock (matching reference screenshot!)
-            var powerDock = UiKit.CreateNeonBorderPanel(panel, "PowerUpDock", new Vector2(0.5f, 1f),
-                new Vector2(1010f, 96f), Palette.SpaceVioletDeep, Palette.UiBorder, 24);
-            powerDock.anchoredPosition = new Vector2(0f, -158f);
+            // 2. Top 4 Distinct Stylized Cosmic Power-Up Cards
+            var powerDock = UiKit.CreateEmptyRect(panel, "PowerUpDock", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+            powerDock.pivot = new Vector2(0.5f, 1f);
+            powerDock.sizeDelta = new Vector2(1020f, 102f);
+            powerDock.anchoredPosition = new Vector2(0f, -140f);
 
-            var powerConfigs = new (PowerUpKind kind, string name, string resPath, Color glow)[]
+            var powerConfigs = new (PowerUpKind kind, string name, string resPath, Color fill, Color border, float yLift)[]
             {
-                (PowerUpKind.BlackHoleClear, "CLEAR", "Cosmic/Power_BlackHole", Palette.NeonCyan),
-                (PowerUpKind.MeteorStrike, "METEOR", "Cosmic/Power_Meteor", Palette.WarnAmber),
-                (PowerUpKind.GravityShake, "SHAKE", "Cosmic/Power_Shake", Palette.NeonCyan),
-                (PowerUpKind.CosmicUpgrade, "UPGRADE", "Cosmic/Power_Upgrade", Palette.NeonMagenta)
+                (PowerUpKind.BlackHoleClear, "CLEAR", "Cosmic/Power_BlackHole", Palette.Hex("#1A1846"), Palette.NeonCyan, 0f),
+                (PowerUpKind.MeteorStrike, "METEOR", "Cosmic/Power_Meteor", Palette.Hex("#3D1A12"), Palette.WarnAmber, 4f),
+                (PowerUpKind.GravityShake, "SHAKE", "Cosmic/Power_Shake", Palette.Hex("#0F2D3D"), Palette.Hex("#22D3EE"), 0f),
+                (PowerUpKind.CosmicUpgrade, "UPGRADE", "Cosmic/Power_Upgrade", Palette.Hex("#36154D"), Palette.NeonMagenta, 4f)
             };
 
-            float[] slotX = { -355f, -118f, 118f, 355f };
+            float[] slotX = { -372f, -124f, 124f, 372f };
             for (int i = 0; i < 4; i++)
             {
                 var cfg = powerConfigs[i];
                 var slot = UiKit.CreateNeonBorderPanel(powerDock, $"PowerSlot_{i}", new Vector2(0.5f, 0.5f),
-                    new Vector2(220f, 80f), Palette.UiPanelElevated, cfg.glow, 18);
-                slot.anchoredPosition = new Vector2(slotX[i], 0f);
+                    new Vector2(236f, 94f), cfg.fill, cfg.border, 22);
+                slot.anchoredPosition = new Vector2(slotX[i], cfg.yLift);
 
                 var btn = slot.gameObject.AddComponent<UnityEngine.UI.Button>();
                 btn.targetGraphic = slot.GetComponent<UnityEngine.UI.Image>();
                 int captured = i;
                 btn.onClick.AddListener(() => OnPowerSlotPressed(powerConfigs[captured].kind));
 
-                var sp = Resources.Load<Sprite>(cfg.resPath) ?? SpriteFactory.GetGlowingRingSprite(cfg.glow);
-                UiKit.CreateIconImage(slot, "PowerIcon", sp, new Vector2(-58f, 0f), new Vector2(54f, 54f));
-                UiKit.CreateTmp(slot, "PowerTitle", cfg.name, 18f, FontStyles.Bold, Palette.UiTextPrimary,
-                    new Vector2(36f, 15f), new Vector2(120f, 24f));
-                _powerCostLabels[i] = UiKit.CreateTmp(slot, "PowerCost", "100", 20f, FontStyles.Bold, Palette.AccentGold,
-                    new Vector2(36f, -15f), new Vector2(120f, 26f));
+                var sp = Resources.Load<Sprite>(cfg.resPath) ?? SpriteFactory.GetGlowingRingSprite(cfg.border);
+                UiKit.CreateIconImage(slot, "PowerAura", SpriteFactory.GetSoftGlowSprite(), new Vector2(-68f, 2f), new Vector2(76f, 76f),
+                    new Color(cfg.border.r, cfg.border.g, cfg.border.b, 0.35f));
+                UiKit.CreateIconImage(slot, "PowerIcon", sp, new Vector2(-68f, 2f), new Vector2(62f, 62f));
+                UiKit.CreateTmp(slot, "PowerTitle", cfg.name, 20f, FontStyles.Bold, Palette.UiTextPrimary,
+                    new Vector2(36f, 18f), new Vector2(130f, 28f));
+
+                var badge = UiKit.CreateRoundedPanel(slot, "CostBadge", new Vector2(0.5f, 0.5f), new Vector2(96f, 32f), cfg.border, 14);
+                badge.anchoredPosition = new Vector2(38f, -18f);
+                badge.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                _powerCostLabels[i] = UiKit.CreateTmp(badge, "PowerCost", "100", 20f, FontStyles.Bold, Palette.SpaceDeep,
+                    Vector2.zero, new Vector2(90f, 28f));
             }
 
-            // 3. Queue + Evolution Strip cleanly below Power-Up Bar (Red Arrow target!)
-            var queueBar = UiKit.CreateEmptyRect(panel, "QueueAndEvoStrip", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-            queueBar.pivot = new Vector2(0.5f, 1f);
-            queueBar.sizeDelta = new Vector2(1010f, 72f);
-            queueBar.anchoredPosition = new Vector2(0f, -264f);
+            // 3. Dedicated ENLARGED Queue + Goal Strip below Power-Up Cards (highly visible for kids!)
+            var queueBar = UiKit.CreateNeonBorderPanel(panel, "QueueAndGoalStrip", new Vector2(0.5f, 1f),
+                new Vector2(1020f, 92f), Palette.UiPanel, Palette.UiBorder, 24);
+            queueBar.anchoredPosition = new Vector2(0f, -252f);
 
-            // Queue on Left (Active Orb inside Neon Cyan Ring -> Next -> Next)
-            float[] qX = { -420f, -330f, -245f };
-            float[] qSize = { 66f, 52f, 44f };
+            UiKit.CreateTmp(queueBar, "NextHeader", "NEXT", 19f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(-445f, 0f), new Vector2(85f, 34f));
+
+            float[] qX = { -355f, -240f, -140f };
+            float[] qSize = { 76f, 60f, 50f };
             for (int i = 0; i < 3; i++)
             {
                 if (i == 0)
                 {
                     UiKit.CreateIconImage(queueBar, "ActiveCyanRing", SpriteFactory.GetGlowingRingSprite(Palette.NeonCyan),
-                        new Vector2(qX[i], 0f), new Vector2(74f, 74f));
+                        new Vector2(qX[i], 0f), new Vector2(88f, 88f));
                 }
                 _queueImages[i] = UiKit.CreateIconImage(queueBar, $"QueueOrb_{i}", null,
                     new Vector2(qX[i], 0f), new Vector2(qSize[i], qSize[i]));
 
                 if (i < 2)
-                    UiKit.CreateTmp(queueBar, $"QArrow_{i}", ">", 20f, FontStyles.Bold, Palette.UiTextMuted,
-                        new Vector2((qX[i] + qX[i + 1]) * 0.5f, 0f), new Vector2(24f, 28f));
+                    UiKit.CreateTmp(queueBar, $"QArrow_{i}", ">", 24f, FontStyles.Bold, Palette.AccentGold,
+                        new Vector2((qX[i] + qX[i + 1]) * 0.5f, 0f), new Vector2(28f, 32f));
             }
 
-            // Mini Evolution Chain on Right
-            _evolutionRow = UiKit.CreateEmptyRect(queueBar, "EvolutionRow", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            _evolutionRow.sizeDelta = new Vector2(580f, 56f);
-            _evolutionRow.anchoredPosition = new Vector2(180f, 0f);
+            // Right Side: Goal Banner inside Queue Strip
+            _hudBannerGoalIcon = UiKit.CreateIconImage(queueBar, "BannerGoalIcon", SpriteFactory.GetStarSprite(),
+                new Vector2(36f, 0f), new Vector2(68f, 68f));
+            _hudBannerGoalText = UiKit.CreateTmp(queueBar, "BannerGoalTxt", "TARGET: MARS (0/1)", 24f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(275f, 0f), new Vector2(380f, 64f), TextAlignmentOptions.Left);
+            _hudBannerGoalText.textWrappingMode = TextWrappingModes.Normal;
+
+            // 4. Bottom Enlarged Evolution Showcase Bar (below the Neon Jar!)
+            var evoBar = UiKit.CreateNeonBorderPanel(panel, "BottomEvolutionBar", new Vector2(0.5f, 0f),
+                new Vector2(1020f, 84f), Palette.SpaceVioletDeep, Palette.UiBorder, 24);
+            evoBar.anchoredPosition = new Vector2(0f, 128f);
+
+            _evolutionRow = UiKit.CreateEmptyRect(evoBar, "EvolutionRow", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            _evolutionRow.sizeDelta = new Vector2(970f, 72f);
+            _evolutionRow.anchoredPosition = Vector2.zero;
             var hlg = _evolutionRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hlg.childAlignment = TextAnchor.MiddleRight;
-            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 12f;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
 
-            // 4. First-Drop Finger Tutorial Hint Overlay (non-blocking)
+            // 5. Bottom Corner Action Row (Quick VIP/Theme Left + Prominent Settings Gear Right!)
+            var themeBtn = UiKit.CreateActionButton(panel, "BottomVipThemeBtn", "THEME: SOLAR SYSTEM  •  GO VIP",
+                Palette.VipPurple, Palette.UiTextPrimary, new Vector2(-150f, 36f), new Vector2(680f, 76f), OpenVipModal, 24f);
+            var themeRt = themeBtn.GetComponent<RectTransform>();
+            themeRt.anchorMin = new Vector2(0.5f, 0f);
+            themeRt.anchorMax = new Vector2(0.5f, 0f);
+            themeRt.pivot = new Vector2(0.5f, 0f);
+            themeRt.anchoredPosition = new Vector2(-150f, 36f);
+            _bottomThemeLabel = themeBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            var gearPanel = UiKit.CreateNeonBorderPanel(panel, "BottomSettingsBtn", new Vector2(0.5f, 0f),
+                new Vector2(290f, 76f), Palette.UiPanelElevated, Palette.NeonCyan, 24);
+            gearPanel.anchoredPosition = new Vector2(365f, 36f);
+            var gearBtn = gearPanel.gameObject.AddComponent<UnityEngine.UI.Button>();
+            gearBtn.targetGraphic = gearPanel.GetComponent<UnityEngine.UI.Image>();
+            gearBtn.onClick.AddListener(() => GameManager.Instance?.PauseRun());
+            UiKit.CreateIconImage(gearPanel, "GearIcon", SpriteFactory.GetGearIconSprite(), new Vector2(-78f, 0f), new Vector2(46f, 46f), Palette.NeonCyan);
+            UiKit.CreateTmp(gearPanel, "SettingsLbl", "SETTINGS", 24f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(26f, 0f), new Vector2(170f, 40f));
+
+            // 6. First-Drop Finger Tutorial Hint Overlay (non-blocking)
             _fingerGuideRoot = UiKit.CreateEmptyRect(panel, "FingerTutorialHint", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             _fingerGuideRoot.sizeDelta = new Vector2(540f, 160f);
             _fingerGuideRoot.anchoredPosition = new Vector2(0f, 40f);
@@ -496,34 +557,58 @@ namespace CosmosMerge.UI
         {
             var panel = UiKit.CreatePanel(root, "PauseModal", Vector2.zero, Vector2.one, Palette.ScrimDark);
             var card = UiKit.CreateNeonBorderPanel(panel, "PauseCard", new Vector2(0.5f, 0.5f),
-                new Vector2(840f, 860f), Palette.SpaceVioletDeep, Palette.NeonCyan, 30);
+                new Vector2(880f, 1140f), Palette.SpaceVioletDeep, Palette.NeonCyan, 32);
 
-            UiKit.CreateTmp(card, "PauseHeading", "AUDIO & SETTINGS", 44f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(0f, 330f), new Vector2(720f, 64f));
+            UiKit.CreateTmp(card, "PauseHeading", "SETTINGS & OPTIONS", 44f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(0f, 480f), new Vector2(760f, 64f));
 
-            UiKit.CreateTmp(card, "MusicLabel", "SPACE MUSIC", 26f, FontStyles.Bold, Palette.UiTextMuted,
-                new Vector2(-215f, 220f), new Vector2(300f, 40f));
-            _musicSlider = UiKit.CreateSlider(card, "MusicSlider", new Vector2(120f, 220f), new Vector2(360f, 40f),
+            // Music toggle + volume slider
+            var musicBtn = UiKit.CreateActionButton(card, "MusicToggleBtn", "BGM: ON", Palette.SuccessMint, Palette.SpaceDeep,
+                new Vector2(-235f, 365f), new Vector2(230f, 64f), () =>
+                {
+                    AudioManager.Instance?.ToggleMusicMuted();
+                    AudioManager.Instance?.PlayUiClick();
+                    RefreshStaticLabels();
+                }, 24f);
+            _musicMuteBtnLabel = musicBtn.GetComponentInChildren<TextMeshProUGUI>();
+            _musicSlider = UiKit.CreateSlider(card, "MusicSlider", new Vector2(145f, 365f), new Vector2(400f, 28f),
                 v => AudioManager.Instance?.SetMusicVolume(v));
 
-            UiKit.CreateTmp(card, "SfxLabel", "TAP & MERGE SFX", 26f, FontStyles.Bold, Palette.UiTextMuted,
-                new Vector2(-215f, 130f), new Vector2(300f, 40f));
-            _sfxSlider = UiKit.CreateSlider(card, "SfxSlider", new Vector2(120f, 130f), new Vector2(360f, 40f),
+            UiKit.CreateTmp(card, "SfxLabel", "SFX VOLUME", 24f, FontStyles.Bold, Palette.UiTextMuted,
+                new Vector2(-235f, 270f), new Vector2(230f, 40f));
+            _sfxSlider = UiKit.CreateSlider(card, "SfxSlider", new Vector2(145f, 270f), new Vector2(400f, 28f),
                 v => AudioManager.Instance?.SetSfxVolume(v));
 
             var hapBtn = UiKit.CreateActionButton(card, "HapticsToggleBtn", "VIBRATION / HAPTICS: ON",
-                Palette.UiPanelElevated, Palette.NeonCyan, new Vector2(0f, 20f), new Vector2(540f, 82f), () =>
+                Palette.UiPanelElevated, Palette.NeonCyan, new Vector2(0f, 165f), new Vector2(680f, 74f), () =>
                 {
                     if (AudioManager.Instance == null) return;
-                    bool next = !AudioManager.Instance.HapticsEnabled;
-                    AudioManager.Instance.SetHapticsEnabled(next);
+                    AudioManager.Instance.SetHapticsEnabled(!AudioManager.Instance.HapticsEnabled);
                     AudioManager.Instance.PlayUiClick();
                     RefreshStaticLabels();
-                }, 26f);
+                }, 25f);
             _hapticsBtnLabel = hapBtn.GetComponentInChildren<TextMeshProUGUI>();
 
+            // Quick Theme Switcher right inside Settings!
+            UiKit.CreateTmp(card, "ThemePickLabel", "SWITCH THEME WORLD", 22f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, 82f), new Vector2(680f, 34f));
+            UiKit.CreateActionButton(card, "SwitchPlanetsBtn", "PLANETS", Palette.JarTrim, Palette.UiTextPrimary,
+                new Vector2(-230f, 20f), new Vector2(210f, 70f), () => SwitchThemeFromSettings("planets"), 22f);
+            UiKit.CreateActionButton(card, "SwitchFruitsBtn", "FRUITS", Palette.VipPurple, Palette.UiTextPrimary,
+                new Vector2(0f, 20f), new Vector2(210f, 70f), () => SwitchThemeFromSettings("fruits"), 22f);
+            UiKit.CreateActionButton(card, "SwitchOceanBtn", "OCEAN", Palette.NeonCyan, Palette.SpaceDeep,
+                new Vector2(230f, 20f), new Vector2(210f, 70f), () => SwitchThemeFromSettings("ocean"), 22f);
+
+            // Premium VIP Option right inside Settings!
+            UiKit.CreateActionButton(card, "SettingsVipBtn", "GO PREMIUM VIP  (NO ADS + ALL WORLDS)",
+                Palette.VipPurple, Palette.AccentGold, new Vector2(0f, -95f), new Vector2(720f, 84f), () =>
+                {
+                    _pausePanel.gameObject.SetActive(false);
+                    OpenVipModal();
+                }, 24f);
+
             UiKit.CreateActionButton(card, "ResumeButton", "CONTINUE", Palette.SuccessMint, Palette.SpaceDeep,
-                new Vector2(0f, -110f), new Vector2(520f, 98f), () =>
+                new Vector2(0f, -225f), new Vector2(560f, 96f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     if (GameManager.Instance != null && GameManager.Instance.State == GameState.Paused)
@@ -531,21 +616,53 @@ namespace CosmosMerge.UI
                 }, 34f);
 
             UiKit.CreateActionButton(card, "PauseRestartButton", "RESTART", Palette.JarTrim, Palette.UiTextPrimary,
-                new Vector2(-145f, -245f), new Vector2(250f, 88f), () =>
+                new Vector2(-150f, -355f), new Vector2(265f, 84f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     GameManager.Instance?.RestartRun();
-                }, 28f);
+                }, 26f);
 
             UiKit.CreateActionButton(card, "PauseHomeButton", "HOME", Palette.UiPanelElevated, Palette.UiTextPrimary,
-                new Vector2(145f, -245f), new Vector2(250f, 88f), () =>
+                new Vector2(150f, -355f), new Vector2(265f, 84f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     GameManager.Instance?.ReturnToTitle();
-                }, 28f);
+                }, 26f);
 
             panel.gameObject.SetActive(false);
             return panel;
+        }
+
+        private void SwitchThemeFromSettings(string themeId)
+        {
+            AudioManager.Instance?.PlayUiClick();
+            var save = SaveService.Instance;
+            if (save != null && !save.IsThemeUnlocked(themeId))
+            {
+                var coord = MonetizationCoordinator.Instance;
+                if (coord != null && coord.AdProvider != null && coord.AdProvider.IsRewardedReady)
+                {
+                    coord.RequestRewarded($"unlock_{themeId}", granted =>
+                    {
+                        if (granted)
+                        {
+                            save.UnlockTheme(themeId);
+                            _pausePanel.gameObject.SetActive(false);
+                            GameManager.Instance?.StartEndless(themeId);
+                        }
+                    });
+                    return;
+                }
+                _pausePanel.gameObject.SetActive(false);
+                OpenVipModal();
+                return;
+            }
+
+            _pausePanel.gameObject.SetActive(false);
+            if (GameManager.Instance != null && GameManager.Instance.State != GameState.Title)
+                GameManager.Instance.StartEndless(themeId);
+            else
+                GameManager.Instance?.SelectTheme(themeId);
         }
 
         private RectTransform BuildEndedPanel(RectTransform root)
@@ -693,9 +810,10 @@ namespace CosmosMerge.UI
             var gm = GameManager.Instance;
             if (state == GameState.Ended && gm != null)
             {
-                bool outOfMoves = gm.Mode == GameMode.AdventureLevel && gm.DropsRemaining == 0;
-                _endedHeadingText.text = outOfMoves ? "OUT OF DROPS!" : "JAR FULL!";
-                _endedScoreText.text = $"SCORE: {gm.Score}";
+                bool timedOut = gm.EndedByTimeout;
+                bool outOfMoves = !timedOut && gm.Mode == GameMode.AdventureLevel && gm.DropsRemaining == 0;
+                _endedHeadingText.text = timedOut ? "TIME'S UP!" : (outOfMoves ? "OUT OF DROPS!" : "JAR FULL!");
+                _endedScoreText.text = $"POINTS: {gm.Score}";
                 _endedBestText.text = $"BEST: {gm.BestScore}";
                 _endedNewBestBadge.gameObject.SetActive(gm.Score > 0 && gm.Score >= gm.BestScore);
 
@@ -704,7 +822,9 @@ namespace CosmosMerge.UI
                 if (_reviveBtnLabel != null)
                 {
                     bool vip = MonetizationCoordinator.Instance != null && MonetizationCoordinator.Instance.IsVipActive;
-                    string reviveAction = outOfMoves ? "+5 MOVES & CLEAR" : "REVIVE & CLEAR";
+                    string reviveAction = timedOut
+                        ? "+30s & CONTINUE"
+                        : (outOfMoves ? "+5 MOVES & CLEAR" : "REVIVE & CLEAR");
                     _reviveBtnLabel.text = vip ? $"VIP FREE {reviveAction}" : $"{reviveAction} (AD)";
                 }
 
@@ -801,6 +921,24 @@ namespace CosmosMerge.UI
             }
         }
 
+        private void HandleTimerChanged(float secondsRemaining)
+        {
+            if (_hudTimerText == null) return;
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.HasActiveTimer)
+            {
+                _hudTimerText.text = gm != null && gm.Mode == GameMode.Endless ? "ENDLESS" : "RELAXED";
+                _hudTimerText.color = Palette.NeonCyan;
+                return;
+            }
+
+            int totalSec = Mathf.CeilToInt(secondsRemaining);
+            int mins = totalSec / 60;
+            int secs = totalSec % 60;
+            _hudTimerText.text = $"{mins:00}:{secs:00}";
+            _hudTimerText.color = totalSec <= 10 ? Palette.DangerRed : (totalSec <= 25 ? Palette.WarnAmber : Palette.SuccessMint);
+        }
+
         private void HandleLevelProgressChanged()
         {
             var gm = GameManager.Instance;
@@ -808,23 +946,45 @@ namespace CosmosMerge.UI
 
             if (gm.Mode == GameMode.AdventureLevel && gm.ActiveLevel != null)
             {
-                _hudPrimaryLabel.text = $"LEVEL {gm.ActiveLevel.levelNumber}";
-                _hudGoalLabel.text = "GOAL";
+                _hudPrimaryLabel.text = $"LVL {gm.ActiveLevel.levelNumber}";
+                _hudGoalLabel.text = "POINTS";
                 var tier = gm.ActiveTheme.GetTier(gm.ActiveLevel.targetTierIndex);
-                _hudGoalValue.text = $"{tier.displayName} ({gm.LevelTargetsReached}/{gm.ActiveLevel.targetCount})";
+                _hudGoalValue.text = $"{gm.LevelTargetsReached}/{gm.ActiveLevel.targetCount}";
                 _hudGoalIcon.sprite = SpriteFactory.GetTierSprite(gm.ActiveTheme.themeId, tier);
                 _hudGoalIcon.color = Color.white;
-                _hudDropsText.text = gm.DropsRemaining >= 0 ? $"{gm.DropsRemaining} DROPS" : "FREE DROPS";
+                _hudDropsText.text = gm.DropsRemaining >= 0 ? $"{gm.DropsRemaining} DROPS" : gm.ActiveLevel.worldTitle.ToUpperInvariant();
+
+                if (_hudBannerGoalIcon != null) _hudBannerGoalIcon.sprite = _hudGoalIcon.sprite;
+                if (_hudBannerGoalText != null)
+                    _hudBannerGoalText.text = $"GOAL: {tier.displayName.ToUpperInvariant()} ({gm.LevelTargetsReached}/{gm.ActiveLevel.targetCount})";
             }
             else
             {
-                _hudPrimaryLabel.text = "SCORE";
-                _hudGoalLabel.text = "BEST";
-                _hudGoalValue.text = gm.BestScore.ToString();
+                _hudPrimaryLabel.text = "ENDLESS";
+                _hudGoalLabel.text = "POINTS";
+                _hudGoalValue.text = $"BEST {gm.BestScore}";
                 _hudGoalIcon.sprite = SpriteFactory.GetStarSprite();
                 _hudGoalIcon.color = Palette.AccentGold;
-                _hudDropsText.text = "ENDLESS";
+                _hudDropsText.text = gm.ActiveTheme.themeTitle.ToUpperInvariant();
+
+                if (_hudBannerGoalIcon != null)
+                {
+                    var topTier = gm.ActiveTheme.GetTier(gm.ActiveTheme.MaxTierIndex);
+                    _hudBannerGoalIcon.sprite = SpriteFactory.GetTierSprite(gm.ActiveTheme.themeId, topTier);
+                }
+                if (_hudBannerGoalText != null)
+                    _hudBannerGoalText.text = $"MERGE TO TOP: {gm.ActiveTheme.themeTitle.ToUpperInvariant()}";
             }
+
+            if (_bottomThemeLabel != null)
+            {
+                bool vip = SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+                _bottomThemeLabel.text = vip
+                    ? $"VIP  •  THEME: {gm.ActiveTheme.themeTitle.ToUpperInvariant()}"
+                    : $"THEME: {gm.ActiveTheme.themeTitle.ToUpperInvariant()}  •  GO VIP";
+            }
+
+            HandleTimerChanged(gm.LevelTimeRemaining);
         }
 
         private void HandleThemeChanged(ThemeConfig theme)
@@ -840,18 +1000,25 @@ namespace CosmosMerge.UI
         {
             if (_evolutionRow == null) return;
             for (int i = _evolutionRow.childCount - 1; i >= 0; i--)
-                Destroy(_evolutionRow.GetChild(i).gameObject);
+            {
+                var old = _evolutionRow.GetChild(i).gameObject;
+                old.SetActive(false);
+                Destroy(old);
+            }
 
-            // Show compact 8 milestone evolution icons cleanly without overflowing
-            int start = 0;
-            for (int i = start; i < theme.tiers.Count; i++)
+            // Large, easily visible evolution strip below the jar for all players & kids
+            for (int i = 0; i < theme.tiers.Count; i++)
             {
                 var tier = theme.tiers[i];
-                float iconSize = Mathf.Lerp(28f, 48f, (float)i / Mathf.Max(1, theme.tiers.Count - 1));
+                float iconSize = Mathf.Lerp(44f, 66f, (float)i / Mathf.Max(1, theme.tiers.Count - 1));
                 var img = UiKit.CreateIconImage(_evolutionRow, $"Evo_{tier.displayName}",
                     SpriteFactory.GetTierSprite(theme.themeId, tier), Vector2.zero, new Vector2(iconSize, iconSize));
-                img.rectTransform.gameObject.AddComponent<LayoutElement>().preferredWidth = iconSize;
+                var le = img.rectTransform.gameObject.AddComponent<LayoutElement>();
+                le.preferredWidth = iconSize;
+                le.preferredHeight = iconSize;
             }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_evolutionRow);
         }
 
         private void HandleTierDiscovered(MergeTierData tier, bool isFirstEver)
@@ -977,7 +1144,7 @@ namespace CosmosMerge.UI
             int highestLvl = save != null ? save.Data.highestUnlockedLevel : 1;
 
             if (_homeCoinsText != null) _homeCoinsText.text = $"{coins} COINS";
-            if (_hudCoinsText != null) _hudCoinsText.text = $"{coins} C";
+            if (_hudCoinsText != null) _hudCoinsText.text = $"{coins} COINS";
 
             if (_dailyBtn != null && _dailyBtnLabel != null)
             {
@@ -1006,6 +1173,8 @@ namespace CosmosMerge.UI
                 _musicSlider.SetValueWithoutNotify(AudioManager.Instance.MusicVolume);
             if (_sfxSlider != null && AudioManager.Instance != null)
                 _sfxSlider.SetValueWithoutNotify(AudioManager.Instance.SfxVolume);
+            if (_musicMuteBtnLabel != null && AudioManager.Instance != null)
+                _musicMuteBtnLabel.text = AudioManager.Instance.IsMusicMuted ? "BGM: OFF" : "BGM: ON";
             if (_hapticsBtnLabel != null && AudioManager.Instance != null)
                 _hapticsBtnLabel.text = AudioManager.Instance.HapticsEnabled ? "VIBRATION / HAPTICS: ON" : "VIBRATION / HAPTICS: OFF";
 

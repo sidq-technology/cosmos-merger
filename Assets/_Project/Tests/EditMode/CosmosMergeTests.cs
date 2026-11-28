@@ -109,6 +109,10 @@ namespace CosmosMerge.Tests
                 Assert.Greater(lvl.coinReward, 0);
                 Assert.GreaterOrEqual(lvl.targetTierIndex, 0);
                 Assert.LessOrEqual(lvl.targetTierIndex, 10);
+                if (i < 2)
+                    Assert.AreEqual(0f, lvl.timeLimitSeconds, 0.01f, "Level 1-2 stay timer-free");
+                else
+                    Assert.GreaterOrEqual(lvl.timeLimitSeconds, 90f, $"Level {lvl.levelNumber} must have balanced countdown timer");
                 if (i < 10)
                     Assert.AreEqual("planets", lvl.themeId);
                 else if (i < 20)
