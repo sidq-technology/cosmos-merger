@@ -11,7 +11,8 @@ namespace CosmosMerge.Core
         PlanetRing,
         SunRays,
         LeafStem,
-        SeedSpecks
+        SeedSpecks,
+        OceanCaustics
     }
 
     [Serializable]

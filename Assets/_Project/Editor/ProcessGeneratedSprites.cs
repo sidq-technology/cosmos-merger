@@ -61,8 +61,9 @@ public static class ProcessGeneratedSprites
         BakePowerIconShake($"{OutDir}/Power_Shake.png", 256);
         BakePowerIconUpgrade($"{OutDir}/Power_Upgrade.png", 256);
 
-        // 5. Also bake 3D high-gloss Fruit PNGs so FruitsTheme (Levels 11-20) looks crisp & tactile too
+        // 5. Bake 3D high-gloss Fruit & Ocean PNGs so Worlds 2 & 3 look crisp & tactile
         BakeGlossyFruits($"{OutDir}/Fruits");
+        BakeOceanOrbs($"{OutDir}/Ocean");
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
@@ -88,9 +89,10 @@ public static class ProcessGeneratedSprites
             PlayerSettings.SetIcons(NamedBuildTarget.Android, new[] { iconTex, iconTex, iconTex, iconTex, iconTex, iconTex }, IconKind.Any);
         }
 
-        // Wire custom sprites into PlanetsTheme.asset & FruitsTheme.asset if they exist
+        // Wire custom sprites into PlanetsTheme.asset, FruitsTheme.asset & OceanTheme.asset
         WireThemeSprites("Assets/_Project/Data/PlanetsTheme.asset", i => planetPaths[i]);
         WireThemeSprites("Assets/_Project/Data/FruitsTheme.asset", i => $"{OutDir}/Fruits/fruit_{i}.png");
+        WireThemeSprites("Assets/_Project/Data/OceanTheme.asset", i => $"{OutDir}/Ocean/ocean_{i}.png");
 
         AssetDatabase.SaveAssets();
         Debug.Log("[ProcessGeneratedSprites] All cosmic & fruit textures processed and wired cleanly.");
@@ -650,18 +652,30 @@ public static class ProcessGeneratedSprites
 
     private static void BakeGlossyFruits(string dir)
     {
+        var theme = GameManager.CreateFruitsThemeRuntime();
+        BakeRuntimeThemeSprites(dir, "fruit", theme, t => SpriteFactory.BuildGlossyFruitSpriteHighRes(t, 256));
+    }
+
+    private static void BakeOceanOrbs(string dir)
+    {
+        var theme = GameManager.CreateOceanThemeRuntime();
+        BakeRuntimeThemeSprites(dir, "ocean", theme, t => SpriteFactory.BuildPbrOceanOrbSpriteHighRes(t, 256));
+    }
+
+    private static void BakeRuntimeThemeSprites(string dir, string prefix, ThemeConfig theme, Func<MergeTierData, Sprite> build)
+    {
         EnsureFolder(dir);
-        var fruitsTheme = GameManager.CreateFruitsThemeRuntime();
-        for (int i = 0; i < fruitsTheme.tiers.Count; i++)
+        for (int i = 0; i < theme.tiers.Count; i++)
         {
-            var t = fruitsTheme.tiers[i];
-            string path = $"{dir}/fruit_{i}.png";
-            var sp = SpriteFactory.BuildGlossyFruitSpriteHighRes(t, 256);
+            string path = $"{dir}/{prefix}_{i}.png";
+            var sp = build(theme.tiers[i]);
             File.WriteAllBytes(path, sp.texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(sp.texture);
+            UnityEngine.Object.DestroyImmediate(sp);
         }
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        for (int i = 0; i < fruitsTheme.tiers.Count; i++)
-            ConfigureSprite($"{dir}/fruit_{i}.png", 256f);
-        UnityEngine.Object.DestroyImmediate(fruitsTheme);
+        for (int i = 0; i < theme.tiers.Count; i++)
+            ConfigureSprite($"{dir}/{prefix}_{i}.png", 256f);
+        UnityEngine.Object.DestroyImmediate(theme);
     }
 }

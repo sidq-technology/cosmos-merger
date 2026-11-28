@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using CosmosMerge.Core;
 using Unity.Services.LevelPlay;
 using UnityEngine;
@@ -6,8 +7,8 @@ using UnityEngine;
 namespace CosmosMerge.Monetization
 {
     /// <summary>
-    /// LevelPlay mediation manager for Rewarded (Shake, Pop, Revive, Theme Unlock)
-    /// and frequency-capped Interstitial ads on Game Over.
+    /// LevelPlay mediation manager for Rewarded (Shake, Pop, Meteor, Upgrade, Revive, Theme Unlock)
+    /// and frequency-capped Interstitial ads on Game Over, with main-thread callback marshaling.
     /// </summary>
     public class AdService : MonoBehaviour, IAdProvider
     {
@@ -27,12 +28,25 @@ namespace CosmosMerge.Monetization
 
         private Action<bool> _pendingRewardCallback;
         private string _activeRewardPlacement;
+        private readonly ConcurrentQueue<Action> _mainThreadQueue = new ConcurrentQueue<Action>();
 
         public bool IsRewardedReady => _rewardedAd != null && _rewardedAd.IsAdReady();
 
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
+        }
+
+        private void Update()
+        {
+            while (_mainThreadQueue.TryDequeue(out var act))
+                act?.Invoke();
+        }
+
+        private void EnqueueMainThread(Action action)
+        {
+            if (action != null)
+                _mainThreadQueue.Enqueue(action);
         }
 
         private void Start()
@@ -189,30 +203,39 @@ namespace CosmosMerge.Monetization
         private void OnRewardedDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error)
         {
             Debug.LogWarning($"[AdService] Rewarded display failed: {error.ErrorMessage}");
-            var cb = _pendingRewardCallback;
-            _pendingRewardCallback = null;
-            cb?.Invoke(false);
-            LoadRewarded();
+            EnqueueMainThread(() =>
+            {
+                var cb = _pendingRewardCallback;
+                _pendingRewardCallback = null;
+                cb?.Invoke(false);
+                LoadRewarded();
+            });
         }
 
         private void OnRewardedEarned(LevelPlayAdInfo adInfo, LevelPlayReward reward)
         {
             Debug.Log($"[AdService] Reward earned ({_activeRewardPlacement}): {reward.Amount} {reward.Name}");
-            _rewardEarnedInCurrentShow = true;
-            var cb = _pendingRewardCallback;
-            _pendingRewardCallback = null;
-            cb?.Invoke(true);
+            EnqueueMainThread(() =>
+            {
+                _rewardEarnedInCurrentShow = true;
+                var cb = _pendingRewardCallback;
+                _pendingRewardCallback = null;
+                cb?.Invoke(true);
+            });
         }
 
         private void OnRewardedClosed(LevelPlayAdInfo adInfo)
         {
-            if (!_rewardEarnedInCurrentShow && _pendingRewardCallback != null)
+            EnqueueMainThread(() =>
             {
-                var cb = _pendingRewardCallback;
-                _pendingRewardCallback = null;
-                cb.Invoke(false);
-            }
-            LoadRewarded();
+                if (!_rewardEarnedInCurrentShow && _pendingRewardCallback != null)
+                {
+                    var cb = _pendingRewardCallback;
+                    _pendingRewardCallback = null;
+                    cb.Invoke(false);
+                }
+                LoadRewarded();
+            });
         }
 
         private void OnRewardedClicked(LevelPlayAdInfo adInfo) { }

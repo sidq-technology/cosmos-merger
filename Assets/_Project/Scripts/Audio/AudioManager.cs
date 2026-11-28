@@ -24,6 +24,7 @@ namespace CosmosMerge.Audio
         private AudioClip _tapClip;
         private AudioClip _shakeClip;
         private AudioClip _winClip;
+        private AudioClip _iceBreakClip;
         private AudioClip _gameOverClip;
         private AudioClip _ambientClip;
 
@@ -182,6 +183,14 @@ namespace CosmosMerge.Audio
             TriggerHaptic(32, 150);
         }
 
+        public void PlayIceBreak()
+        {
+            if (_iceBreakClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = Random.Range(0.95f, 1.1f);
+            _sfxSource.PlayOneShot(_iceBreakClip, SfxVolume * 0.85f);
+            TriggerHaptic(18, 120);
+        }
+
         public void PlayUiClick()
         {
             if (_clickClip == null || SfxVolume <= 0.001f) return;
@@ -216,6 +225,7 @@ namespace CosmosMerge.Audio
             _dropClip = CreateSweepClip("SFX_Drop", 0.075f, 380f, 190f, 0.36f);
             _discoveryClip = CreateTriadClip("SFX_Discovery", new[] { 523.25f, 659.25f, 783.99f }, 0.10f, 0.40f);
             _winClip = CreateTriadClip("SFX_LevelWin", new[] { 523.25f, 659.25f, 783.99f, 1046.50f }, 0.11f, 0.45f);
+            _iceBreakClip = CreateTriadClip("SFX_IceBreak", new[] { 1318.5f, 1760f, 2093f }, 0.055f, 0.40f);
             _clickClip = CreateSweepClip("SFX_Click", 0.036f, 960f, 540f, 0.32f);
             _tapClip = CreateWoodTapClip("SFX_CollisionTap", 0.044f, 440f, 155f, 0.48f);
             _shakeClip = CreateNoiseBurstClip("SFX_Shake", 0.24f, 0.35f);

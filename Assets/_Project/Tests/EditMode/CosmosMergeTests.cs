@@ -76,10 +76,29 @@ namespace CosmosMerge.Tests
         }
 
         [Test]
-        public void CampaignLevels_HaveTwentyValidLevelsAcrossTwoWorlds()
+        public void OceanTheme_HasElevenAscendingTiersWithFacts()
+        {
+            var theme = GameManager.CreateOceanThemeRuntime();
+            Assert.AreEqual("ocean", theme.themeId);
+            Assert.IsFalse(theme.unlockedByDefault);
+            Assert.AreEqual(11, theme.tiers.Count);
+
+            float prevRadius = 0f;
+            for (int i = 0; i < theme.tiers.Count; i++)
+            {
+                var t = theme.tiers[i];
+                Assert.Greater(t.radius, prevRadius);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(t.funFact));
+                prevRadius = t.radius;
+            }
+            UnityEngine.Object.DestroyImmediate(theme);
+        }
+
+        [Test]
+        public void CampaignLevels_HaveThirtyValidLevelsAcrossThreeWorlds()
         {
             var levels = LevelConfig.BuildDefaultCampaignLevels();
-            Assert.AreEqual(20, levels.Count);
+            Assert.AreEqual(30, levels.Count);
 
             for (int i = 0; i < levels.Count; i++)
             {
@@ -92,8 +111,10 @@ namespace CosmosMerge.Tests
                 Assert.LessOrEqual(lvl.targetTierIndex, 10);
                 if (i < 10)
                     Assert.AreEqual("planets", lvl.themeId);
-                else
+                else if (i < 20)
                     Assert.AreEqual("fruits", lvl.themeId);
+                else
+                    Assert.AreEqual("ocean", lvl.themeId);
             }
         }
     }

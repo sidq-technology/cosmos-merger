@@ -1,6 +1,7 @@
 using System;
 using CosmosMerge.Audio;
 using CosmosMerge.Core;
+using CosmosMerge.Monetization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,8 +9,8 @@ using UnityEngine.UI;
 namespace CosmosMerge.UI
 {
     /// <summary>
-    /// Builds and refreshes the Level Map (World 1 & World 2) and Cosmic Atlas
-    /// (EdTech Encyclopedia) modals shown from the Full-Screen Home Page.
+    /// Builds and refreshes the 30-Level Map (Worlds 1-3), Cosmic Atlas (EdTech Encyclopedia),
+    /// and Achievements / Leaderboard Hall of Fame modals.
     /// </summary>
     public class AtlasAndMapModals
     {
@@ -18,48 +19,73 @@ namespace CosmosMerge.UI
         private readonly RectTransform _atlasPanel;
         private readonly RectTransform _atlasContent;
         private readonly TextMeshProUGUI _atlasHeaderStats;
+        private readonly RectTransform _hallPanel;
+        private readonly RectTransform _hallContent;
         private readonly Action<int> _onSelectLevel;
         private readonly Action<string> _onSelectThemeEndless;
+        private readonly Action _onOpenVip;
 
         public bool IsAnyOpen => (_mapPanel != null && _mapPanel.gameObject.activeSelf) ||
-                                 (_atlasPanel != null && _atlasPanel.gameObject.activeSelf);
+                                 (_atlasPanel != null && _atlasPanel.gameObject.activeSelf) ||
+                                 (_hallPanel != null && _hallPanel.gameObject.activeSelf);
 
-        public AtlasAndMapModals(RectTransform root, Action<int> onSelectLevel, Action<string> onSelectThemeEndless)
+        public AtlasAndMapModals(
+            RectTransform root,
+            Action<int> onSelectLevel,
+            Action<string> onSelectThemeEndless,
+            Action onOpenVip)
         {
             _onSelectLevel = onSelectLevel;
             _onSelectThemeEndless = onSelectThemeEndless;
+            _onOpenVip = onOpenVip;
 
-            // 1. Level Map Modal
+            // 1. 30-Level Map Modal
             _mapPanel = UiKit.CreatePanel(root, "LevelMapModal", Vector2.zero, Vector2.one, Palette.ScrimDark);
             var mapCard = UiKit.CreateNeonBorderPanel(_mapPanel, "MapCard", new Vector2(0.5f, 0.5f),
-                new Vector2(960f, 1480f), Palette.SpaceVioletDeep, Palette.NeonCyan, 32);
+                new Vector2(960f, 1500f), Palette.SpaceVioletDeep, Palette.NeonCyan, 32);
 
-            UiKit.CreateTmp(mapCard, "MapHeading", "ADVENTURE MAP (20 LEVELS)", 40f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(0f, 665f), new Vector2(880f, 60f));
-            UiKit.CreateTmp(mapCard, "MapSub", "Complete Level 5 or unlock Fruits to explore World 2!", 24f, FontStyles.Normal, Palette.UiTextMuted,
-                new Vector2(0f, 610f), new Vector2(880f, 38f));
+            UiKit.CreateTmp(mapCard, "MapHeading", "ADVENTURE MAP (30 LEVELS)", 40f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, 675f), new Vector2(880f, 60f));
+            UiKit.CreateTmp(mapCard, "MapSub", "Solar System (1-10) • Fruits (11-20) • Deep Ocean (21-30)", 23f, FontStyles.Normal, Palette.UiTextMuted,
+                new Vector2(0f, 620f), new Vector2(880f, 38f));
 
-            _mapContent = CreateScrollList(mapCard, "MapScroll", new Vector2(0f, -10f), new Vector2(900f, 1100f));
+            _mapContent = CreateScrollList(mapCard, "MapScroll", new Vector2(0f, -10f), new Vector2(900f, 1120f));
 
             UiKit.CreateActionButton(mapCard, "CloseMapBtn", "BACK TO HOME", Palette.UiPanelElevated, Palette.UiTextPrimary,
-                new Vector2(0f, -650f), new Vector2(420f, 84f), CloseAll, 28f);
+                new Vector2(0f, -660f), new Vector2(420f, 84f), CloseAll, 28f);
             _mapPanel.gameObject.SetActive(false);
 
-            // 2. Cosmic Atlas Modal (EdTech Encyclopedia)
+            // 2. Cosmic Atlas Modal (EdTech Encyclopedia across all 3 Worlds)
             _atlasPanel = UiKit.CreatePanel(root, "CosmicAtlasModal", Vector2.zero, Vector2.one, Palette.ScrimDark);
             var atlasCard = UiKit.CreateNeonBorderPanel(_atlasPanel, "AtlasCard", new Vector2(0.5f, 0.5f),
-                new Vector2(960f, 1480f), Palette.SpaceVioletDeep, Palette.NeonMagenta, 32);
+                new Vector2(960f, 1500f), Palette.SpaceVioletDeep, Palette.NeonMagenta, 32);
 
             UiKit.CreateTmp(atlasCard, "AtlasHeading", "COSMIC ATLAS & FUN FACTS", 40f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(0f, 665f), new Vector2(880f, 60f));
-            _atlasHeaderStats = UiKit.CreateTmp(atlasCard, "AtlasStats", "Discovered: 0 / 22", 26f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(0f, 610f), new Vector2(880f, 38f));
+                new Vector2(0f, 675f), new Vector2(880f, 60f));
+            _atlasHeaderStats = UiKit.CreateTmp(atlasCard, "AtlasStats", "Discovered: 0 / 33", 25f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(0f, 620f), new Vector2(880f, 38f));
 
-            _atlasContent = CreateScrollList(atlasCard, "AtlasScroll", new Vector2(0f, -10f), new Vector2(900f, 1100f));
+            _atlasContent = CreateScrollList(atlasCard, "AtlasScroll", new Vector2(0f, -10f), new Vector2(900f, 1120f));
 
             UiKit.CreateActionButton(atlasCard, "CloseAtlasBtn", "CLOSE ATLAS", Palette.UiPanelElevated, Palette.UiTextPrimary,
-                new Vector2(0f, -650f), new Vector2(420f, 84f), CloseAll, 28f);
+                new Vector2(0f, -660f), new Vector2(420f, 84f), CloseAll, 28f);
             _atlasPanel.gameObject.SetActive(false);
+
+            // 3. Trophies & Leaderboard Hall of Fame Modal
+            _hallPanel = UiKit.CreatePanel(root, "HallOfFameModal", Vector2.zero, Vector2.one, Palette.ScrimDark);
+            var hallCard = UiKit.CreateNeonBorderPanel(_hallPanel, "HallCard", new Vector2(0.5f, 0.5f),
+                new Vector2(960f, 1500f), Palette.SpaceVioletDeep, Palette.AccentGold, 32);
+
+            UiKit.CreateTmp(hallCard, "HallHeading", "TROPHIES & LEADERBOARD", 40f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, 675f), new Vector2(880f, 60f));
+            UiKit.CreateTmp(hallCard, "HallSub", "Unlock achievements for bonus Coins & climb Endless Ranks!", 23f, FontStyles.Normal, Palette.UiTextMuted,
+                new Vector2(0f, 620f), new Vector2(880f, 38f));
+
+            _hallContent = CreateScrollList(hallCard, "HallScroll", new Vector2(0f, -10f), new Vector2(900f, 1120f));
+
+            UiKit.CreateActionButton(hallCard, "CloseHallBtn", "BACK TO HOME", Palette.UiPanelElevated, Palette.UiTextPrimary,
+                new Vector2(0f, -660f), new Vector2(420f, 84f), CloseAll, 28f);
+            _hallPanel.gameObject.SetActive(false);
         }
 
         public void OpenLevelMap()
@@ -78,6 +104,14 @@ namespace CosmosMerge.UI
             _atlasPanel.gameObject.SetActive(true);
         }
 
+        public void OpenHallOfFame()
+        {
+            AudioManager.Instance?.PlayUiClick();
+            CloseAllSilent();
+            RebuildHallOfFame();
+            _hallPanel.gameObject.SetActive(true);
+        }
+
         public void CloseAll()
         {
             AudioManager.Instance?.PlayUiClick();
@@ -88,6 +122,7 @@ namespace CosmosMerge.UI
         {
             if (_mapPanel != null) _mapPanel.gameObject.SetActive(false);
             if (_atlasPanel != null) _atlasPanel.gameObject.SetActive(false);
+            if (_hallPanel != null) _hallPanel.gameObject.SetActive(false);
         }
 
         private void RebuildLevelMap()
@@ -104,12 +139,12 @@ namespace CosmosMerge.UI
             for (int i = 0; i < levels.Count; i++)
             {
                 var lvl = levels[i];
-                if (i == 0 || i == 10)
-                {
-                    AddSectionBanner(_mapContent,
-                        i == 0 ? "WORLD 1: SOLAR SYSTEM ADVENTURE (1–10)" : "WORLD 2: TROPICAL FRUITS FIESTA (11–20)",
-                        i == 0 ? Palette.NeonCyan : Palette.SuccessMint);
-                }
+                if (i == 0)
+                    AddSectionBanner(_mapContent, "WORLD 1: SOLAR SYSTEM ADVENTURE (1-10)", Palette.NeonCyan);
+                else if (i == 10)
+                    AddSectionBanner(_mapContent, "WORLD 2: TROPICAL FRUITS FIESTA (11-20)", Palette.SuccessMint);
+                else if (i == 20)
+                    AddSectionBanner(_mapContent, "WORLD 3: DEEP OCEAN ODYSSEY (21-30)", Palette.IceBlue);
 
                 bool canPlay = vip || lvl.levelNumber <= unlocked;
                 int stars = save != null ? save.GetLevelStars(lvl.levelNumber) : 0;
@@ -117,11 +152,9 @@ namespace CosmosMerge.UI
                 var row = UiKit.CreateRoundedPanel(_mapContent, $"LvlRow_{lvl.levelNumber}",
                     new Vector2(0.5f, 0.5f), new Vector2(850f, 116f),
                     canPlay ? Palette.UiPanelElevated : Palette.UiPanel, 22);
-                var le = row.gameObject.AddComponent<LayoutElement>();
-                le.preferredWidth = 850f;
-                le.preferredHeight = 116f;
+                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 116f;
 
-                var theme = lvl.themeId == "fruits" ? GameManager.CreateFruitsThemeRuntime() : GameManager.CreatePlanetsThemeRuntime();
+                var theme = BuildTempTheme(lvl.themeId);
                 var targetTier = theme.GetTier(lvl.targetTierIndex);
                 Sprite targetSp = SpriteFactory.GetTierSprite(theme.themeId, targetTier);
                 UnityEngine.Object.Destroy(theme);
@@ -130,15 +163,15 @@ namespace CosmosMerge.UI
                     canPlay ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.65f));
 
                 UiKit.CreateTmp(row, "Title", $"LEVEL {lvl.levelNumber}: {lvl.levelTitle.ToUpperInvariant()}",
-                    26f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
+                    25f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
                     new Vector2(-45f, 20f), new Vector2(510f, 36f), TextAlignmentOptions.Left);
 
                 string goalLine = $"{lvl.objectiveSummary}  •  +{lvl.coinReward} Coins";
-                UiKit.CreateTmp(row, "Sub", goalLine, 21f, FontStyles.Normal, Palette.AccentGold,
+                UiKit.CreateTmp(row, "Sub", goalLine, 20f, FontStyles.Normal, Palette.AccentGold,
                     new Vector2(-45f, -18f), new Vector2(510f, 32f), TextAlignmentOptions.Left);
 
                 string starStr = stars > 0 ? $"{stars}/3 STARS" : (canPlay ? "READY" : "LOCKED");
-                UiKit.CreateTmp(row, "Stars", starStr, 22f, FontStyles.Bold,
+                UiKit.CreateTmp(row, "Stars", starStr, 21f, FontStyles.Bold,
                     stars > 0 ? Palette.AccentGold : (canPlay ? Palette.SuccessMint : Palette.UiTextMuted),
                     new Vector2(210f, 22f), new Vector2(140f, 34f));
 
@@ -151,27 +184,54 @@ namespace CosmosMerge.UI
                         if (!canPlay) return;
                         CloseAllSilent();
                         _onSelectLevel?.Invoke(capturedLevel);
-                    }, 24f);
+                    }, 23f);
                 playBtn.interactable = canPlay;
             }
 
             AddSectionBanner(_mapContent, "SANDBOX: ENDLESS HIGH-SCORE RUNS", Palette.VipPurple);
-            var endlessRow = UiKit.CreateRoundedPanel(_mapContent, "EndlessQuickRow",
-                new Vector2(0.5f, 0.5f), new Vector2(850f, 108f), Palette.UiPanelElevated, 22);
-            endlessRow.gameObject.AddComponent<LayoutElement>().preferredHeight = 108f;
+            AddEndlessUnlockRow("planets", "ENDLESS: PLANETS", Palette.JarTrim);
+            AddEndlessUnlockRow("fruits", "ENDLESS: FRUITS", Palette.VipPurple);
+            AddEndlessUnlockRow("ocean", "ENDLESS: OCEAN", Palette.NeonCyan);
+        }
 
-            UiKit.CreateActionButton(endlessRow, "EndlessPlanets", "ENDLESS: PLANETS", Palette.JarTrim, Palette.UiTextPrimary,
-                new Vector2(-205f, 0f), new Vector2(380f, 74f), () =>
-                {
-                    CloseAllSilent();
-                    _onSelectThemeEndless?.Invoke("planets");
-                }, 24f);
+        private void AddEndlessUnlockRow(string themeId, string title, Color btnColor)
+        {
+            var save = SaveService.Instance;
+            bool unlocked = save == null || save.IsThemeUnlocked(themeId);
+            string label = unlocked ? title : $"{title} (AD / VIP)";
 
-            UiKit.CreateActionButton(endlessRow, "EndlessFruits", "ENDLESS: FRUITS", Palette.VipPurple, Palette.UiTextPrimary,
-                new Vector2(205f, 0f), new Vector2(380f, 74f), () =>
+            var row = UiKit.CreateRoundedPanel(_mapContent, $"EndlessRow_{themeId}",
+                new Vector2(0.5f, 0.5f), new Vector2(850f, 92f), Palette.UiPanelElevated, 20);
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 92f;
+
+            UiKit.CreateActionButton(row, $"Endless_{themeId}", label, btnColor, Palette.UiTextPrimary,
+                Vector2.zero, new Vector2(780f, 68f), () =>
                 {
-                    CloseAllSilent();
-                    _onSelectThemeEndless?.Invoke("fruits");
+                    if (unlocked)
+                    {
+                        CloseAllSilent();
+                        _onSelectThemeEndless?.Invoke(themeId);
+                        return;
+                    }
+
+                    var coord = MonetizationCoordinator.Instance;
+                    if (coord != null && coord.AdProvider != null && coord.AdProvider.IsRewardedReady)
+                    {
+                        coord.RequestRewarded($"unlock_{themeId}", granted =>
+                        {
+                            if (granted)
+                            {
+                                save?.UnlockTheme(themeId);
+                                CloseAllSilent();
+                                _onSelectThemeEndless?.Invoke(themeId);
+                            }
+                        });
+                    }
+                    else
+                    {
+                        CloseAllSilent();
+                        _onOpenVip?.Invoke();
+                    }
                 }, 24f);
         }
 
@@ -184,12 +244,15 @@ namespace CosmosMerge.UI
 
             var planets = GameManager.CreatePlanetsThemeRuntime();
             var fruits = GameManager.CreateFruitsThemeRuntime();
-            ThemeConfig[] packs = { planets, fruits };
+            var ocean = GameManager.CreateOceanThemeRuntime();
+            ThemeConfig[] packs = { planets, fruits, ocean };
 
             foreach (var pack in packs)
             {
-                AddSectionBanner(_atlasContent, pack.themeTitle.ToUpperInvariant(),
-                    pack.themeId == "planets" ? Palette.NeonCyan : Palette.SuccessMint);
+                Color hdrCol = pack.themeId == "planets"
+                    ? Palette.NeonCyan
+                    : (pack.themeId == "fruits" ? Palette.SuccessMint : Palette.IceBlue);
+                AddSectionBanner(_atlasContent, pack.themeTitle.ToUpperInvariant(), hdrCol);
 
                 for (int i = 0; i < pack.tiers.Count; i++)
                 {
@@ -215,7 +278,7 @@ namespace CosmosMerge.UI
                         unlocked ? Palette.AccentGold : Palette.UiTextMuted,
                         new Vector2(40f, 34f), new Vector2(670f, 34f), TextAlignmentOptions.Left);
 
-                    string fact = unlocked ? tier.funFact : "Merge two identical orbs of the previous tier to reveal this cosmic secret!";
+                    string fact = unlocked ? tier.funFact : "Merge two identical orbs of the previous tier to reveal this fact!";
                     var factTmp = UiKit.CreateTmp(card, "Fact", fact, 21f, FontStyles.Normal,
                         unlocked ? Palette.UiTextPrimary : Palette.UiTextMuted,
                         new Vector2(40f, -18f), new Vector2(670f, 68f), TextAlignmentOptions.Left);
@@ -225,9 +288,74 @@ namespace CosmosMerge.UI
 
             UnityEngine.Object.Destroy(planets);
             UnityEngine.Object.Destroy(fruits);
+            UnityEngine.Object.Destroy(ocean);
 
             if (_atlasHeaderStats != null)
-                _atlasHeaderStats.text = $"DISCOVERED: {discoveredCount} / {totalCount}  •  LEARN AS YOU MERGE!";
+                _atlasHeaderStats.text = $"DISCOVERED: {discoveredCount} / {totalCount}  •  3 WORLDS";
+        }
+
+        private void RebuildHallOfFame()
+        {
+            ClearChildren(_hallContent);
+            var svc = AchievementsAndLeaderboardService.Instance;
+            var save = SaveService.Instance;
+            if (svc == null) return;
+
+            AddSectionBanner(_hallContent, "ACHIEVEMENTS (COINS REWARDS)", Palette.AccentGold);
+            var all = svc.AllAchievements;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var a = all[i];
+                bool unlocked = save != null && save.HasAchievement(a.id);
+                var row = UiKit.CreateRoundedPanel(_hallContent, $"Ach_{a.id}",
+                    new Vector2(0.5f, 0.5f), new Vector2(850f, 96f),
+                    unlocked ? Palette.UiPanelElevated : Palette.UiPanel, 20);
+                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 96f;
+
+                UiKit.CreateIconImage(row, "AchStar", SpriteFactory.GetStarSprite(), new Vector2(-365f, 0f), new Vector2(56f, 56f),
+                    unlocked ? Palette.AccentGold : new Color(0.3f, 0.3f, 0.4f, 0.45f));
+
+                UiKit.CreateTmp(row, "AchTitle", a.title.ToUpperInvariant(), 24f, FontStyles.Bold,
+                    unlocked ? Palette.UiTextPrimary : Palette.UiTextMuted,
+                    new Vector2(-35f, 16f), new Vector2(530f, 32f), TextAlignmentOptions.Left);
+                UiKit.CreateTmp(row, "AchDesc", a.description, 20f, FontStyles.Normal, Palette.UiTextMuted,
+                    new Vector2(-35f, -18f), new Vector2(530f, 28f), TextAlignmentOptions.Left);
+
+                UiKit.CreateTmp(row, "AchStatus", unlocked ? "UNLOCKED" : $"+{a.rewardCoins} C",
+                    22f, FontStyles.Bold, unlocked ? Palette.SuccessMint : Palette.AccentGold,
+                    new Vector2(315f, 0f), new Vector2(180f, 40f));
+            }
+
+            string activeTheme = GameManager.Instance != null && GameManager.Instance.ActiveTheme != null
+                ? GameManager.Instance.ActiveTheme.themeId
+                : "planets";
+            AddSectionBanner(_hallContent, $"ENDLESS LEADERBOARD ({activeTheme.ToUpperInvariant()})", Palette.NeonCyan);
+
+            var board = svc.GetLeaderboardForTheme(activeTheme);
+            for (int i = 0; i < board.Count; i++)
+            {
+                var entry = board[i];
+                var row = UiKit.CreateRoundedPanel(_hallContent, $"Rank_{entry.rank}",
+                    new Vector2(0.5f, 0.5f), new Vector2(850f, 76f),
+                    entry.isLocalPlayer ? Palette.JarTrim : Palette.UiPanel, 18);
+                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 76f;
+
+                UiKit.CreateTmp(row, "Pos", $"#{entry.rank}", 26f, FontStyles.Bold,
+                    entry.rank <= 3 ? Palette.AccentGold : Palette.UiTextMuted,
+                    new Vector2(-360f, 0f), new Vector2(80f, 40f));
+                UiKit.CreateTmp(row, "Player", entry.playerName, 25f, FontStyles.Bold,
+                    entry.isLocalPlayer ? Palette.UiTextPrimary : Palette.UiTextMuted,
+                    new Vector2(-20f, 0f), new Vector2(480f, 40f), TextAlignmentOptions.Left);
+                UiKit.CreateTmp(row, "Pts", $"{entry.score} PTS", 26f, FontStyles.Bold, Palette.SuccessMint,
+                    new Vector2(305f, 0f), new Vector2(200f, 40f));
+            }
+        }
+
+        private static ThemeConfig BuildTempTheme(string themeId)
+        {
+            if (themeId == "fruits") return GameManager.CreateFruitsThemeRuntime();
+            if (themeId == "ocean") return GameManager.CreateOceanThemeRuntime();
+            return GameManager.CreatePlanetsThemeRuntime();
         }
 
         private static RectTransform CreateScrollList(RectTransform parent, string name, Vector2 pos, Vector2 size)
@@ -267,7 +395,7 @@ namespace CosmosMerge.UI
             var rt = UiKit.CreateEmptyRect(parent, "SectionHeader", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             rt.sizeDelta = new Vector2(850f, 48f);
             rt.gameObject.AddComponent<LayoutElement>().preferredHeight = 48f;
-            UiKit.CreateTmp(rt, "Label", text, 24f, FontStyles.Bold, color, Vector2.zero, new Vector2(840f, 44f));
+            UiKit.CreateTmp(rt, "Label", text, 23f, FontStyles.Bold, color, Vector2.zero, new Vector2(840f, 44f));
         }
 
         private static void ClearChildren(RectTransform parent)

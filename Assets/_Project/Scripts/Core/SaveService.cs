@@ -10,20 +10,26 @@ namespace CosmosMerge.Core
     {
         public int bestScorePlanets;
         public int bestScoreFruits;
+        public int bestScoreOcean;
         public int coins = 150;
         public string activeThemeId = "planets";
         public List<string> unlockedThemes = new List<string> { "planets" };
         public List<string> discoveredTiers = new List<string>();
-        public int shakeCharges = 2;
-        public int popCharges = 2;
+        public List<string> unlockedAchievements = new List<string>();
+        public int totalMerges;
+        public int maxComboReached;
         public int highestUnlockedLevel = 1;
         public List<int> levelStars = new List<int>();
         public long lastDailyClaimUtcTicks;
+        public bool hasCompletedFirstDropTutorial;
         public bool hapticsEnabled = true;
         public float musicVolume = 0.65f;
         public float sfxVolume = 0.85f;
         public bool isVipActive;
         public int gamesPlayed;
+        // Legacy fields preserved only for backward JsonUtility compatibility
+        public int shakeCharges = 2;
+        public int popCharges = 2;
     }
 
     /// <summary>
@@ -79,6 +85,7 @@ namespace CosmosMerge.Core
             if (Data.unlockedThemes == null) Data.unlockedThemes = new List<string> { "planets" };
             if (!Data.unlockedThemes.Contains("planets")) Data.unlockedThemes.Add("planets");
             if (Data.discoveredTiers == null) Data.discoveredTiers = new List<string>();
+            if (Data.unlockedAchievements == null) Data.unlockedAchievements = new List<string>();
         }
 
         public void SaveLocal(bool alsoSyncCloud = false)
@@ -96,7 +103,9 @@ namespace CosmosMerge.Core
 
         public int GetBestScore(string themeId)
         {
-            return themeId == "fruits" ? Data.bestScoreFruits : Data.bestScorePlanets;
+            if (themeId == "fruits") return Data.bestScoreFruits;
+            if (themeId == "ocean") return Data.bestScoreOcean;
+            return Data.bestScorePlanets;
         }
 
         public bool TrySetBestScore(string themeId, int score)
@@ -105,6 +114,11 @@ namespace CosmosMerge.Core
             {
                 if (score <= Data.bestScoreFruits) return false;
                 Data.bestScoreFruits = score;
+            }
+            else if (themeId == "ocean")
+            {
+                if (score <= Data.bestScoreOcean) return false;
+                Data.bestScoreOcean = score;
             }
             else
             {
@@ -182,15 +196,34 @@ namespace CosmosMerge.Core
             if (starsEarned > Data.levelStars[idx])
                 Data.levelStars[idx] = starsEarned;
 
-            if (levelNumber >= Data.highestUnlockedLevel && levelNumber < 20)
+            if (levelNumber >= Data.highestUnlockedLevel && levelNumber < 30)
                 Data.highestUnlockedLevel = levelNumber + 1;
 
-            // Unlock World 2 (Fruits) once Level 5 is completed
+            // Unlock World 2 (Fruits) at Level 5 and World 3 (Ocean) at Level 15
             if (levelNumber >= 5)
                 UnlockTheme("fruits");
+            if (levelNumber >= 15)
+                UnlockTheme("ocean");
 
             Data.coins += Mathf.Max(0, coinReward);
             SaveLocal(alsoSyncCloud: true);
+        }
+
+        public bool HasAchievement(string achievementId)
+        {
+            return Data.unlockedAchievements != null && Data.unlockedAchievements.Contains(achievementId);
+        }
+
+        public bool UnlockAchievement(string achievementId, int bonusCoins)
+        {
+            if (string.IsNullOrEmpty(achievementId)) return false;
+            if (Data.unlockedAchievements == null) Data.unlockedAchievements = new List<string>();
+            if (Data.unlockedAchievements.Contains(achievementId)) return false;
+
+            Data.unlockedAchievements.Add(achievementId);
+            Data.coins += Mathf.Max(0, bonusCoins);
+            SaveLocal(alsoSyncCloud: true);
+            return true;
         }
 
         public bool CanClaimDailyBonus()

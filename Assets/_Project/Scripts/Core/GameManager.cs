@@ -76,6 +76,7 @@ namespace CosmosMerge.Core
         public event Action<MergeTierData, bool> OnTierDiscovered; // tier, isFirstEver
         public event Action<ThemeConfig> OnThemeChanged;
         public event Action OnLevelProgressChanged;
+        public event Action OnFirstDropCompleted;
 
         private float _lastMergeTime = -10f;
         private float _lastDropTime = -10f;
@@ -242,16 +243,16 @@ namespace CosmosMerge.Core
                 int count = lvl.preSpawnTiers.Length;
                 for (int i = 0; i < count; i++)
                 {
-                    float frac = count == 1 ? 0f : Mathf.Lerp(-0.62f, 0.62f, i / (float)(count - 1));
-                    float x = frac * (jarHalfWidth - 0.45f);
-                    float y = jarBottomY + 0.55f + (i % 2) * 0.65f;
+                    float frac = count == 1 ? 0f : Mathf.Lerp(-0.68f, 0.68f, i / (float)(count - 1));
+                    float x = frac * (jarHalfWidth - 0.48f);
+                    float y = jarBottomY + 0.42f + (i % 2) * 0.58f;
                     SpawnItem(lvl.preSpawnTiers[i], new Vector3(x, y, 0f), isDropped: true);
                 }
             }
 
             if (lvl.hasFrozenOrb)
             {
-                var frozen = SpawnItem(2, new Vector3(0f, jarBottomY + 1.0f, 0f), isDropped: true);
+                var frozen = SpawnItem(2, new Vector3(0f, jarBottomY + 1.38f, 0f), isDropped: true);
                 frozen.SetFrozen(true);
             }
         }
@@ -268,10 +269,12 @@ namespace CosmosMerge.Core
             var right = jar.transform.Find("WallRight");
             var back = jar.transform.Find("JarBackdrop");
             var frame = jar.transform.Find("JarNeonFrame");
+            var danger = jar.transform.Find("DangerLine");
             if (left != null) left.position = new Vector3(-(jarHalfWidth + 0.12f), left.position.y, 0f);
             if (right != null) right.position = new Vector3(jarHalfWidth + 0.12f, right.position.y, 0f);
             if (back != null) back.localScale = new Vector3(jarHalfWidth * 2f, back.localScale.y, 1f);
             if (frame != null) frame.localScale = new Vector3((jarHalfWidth * 2f + 0.48f) / 5.12f, 6.42f / 6.40f, 1f);
+            if (danger != null) danger.localScale = new Vector3(jarHalfWidth * 2f - 0.06f, danger.localScale.y, 1f);
         }
 
         public bool CanSpawnAnotherDrop()
@@ -285,6 +288,14 @@ namespace CosmosMerge.Core
         {
             DropsUsed++;
             _lastDropTime = Time.time;
+
+            if (SaveService.Instance != null && !SaveService.Instance.Data.hasCompletedFirstDropTutorial)
+            {
+                SaveService.Instance.Data.hasCompletedFirstDropTutorial = true;
+                SaveService.Instance.SaveLocal(false);
+                OnFirstDropCompleted?.Invoke();
+            }
+
             OnLevelProgressChanged?.Invoke();
 
             if (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0 && DropsUsed >= ActiveLevel.maxDrops)
@@ -432,17 +443,21 @@ namespace CosmosMerge.Core
                     vfxController?.ShakeCamera(0.08f, 0.14f);
 
                 AudioManager.Instance?.PlayMergePop(nextTierIndex, ComboCount);
+                AchievementsAndLeaderboardService.Instance?.RecordMerge(ActiveTheme.themeId, nextTierIndex, ComboCount);
 
                 // Thaw any nearby frozen cryo orb within blast radius
+                bool brokeIce = false;
                 for (int i = 0; i < _activeItems.Count; i++)
                 {
                     var item = _activeItems[i];
                     if (item != null && item.IsFrozen && Vector3.Distance(item.transform.position, midPoint) < 2.25f)
                     {
                         item.SetFrozen(false);
-                        vfxController?.PlayBurst(item.transform.position, Palette.IceBlue, 12, 0.85f);
+                        vfxController?.PlayBurst(item.transform.position, Palette.IceBlue, 14, 0.9f);
+                        brokeIce = true;
                     }
                 }
+                if (brokeIce) AudioManager.Instance?.PlayIceBreak();
 
                 // EdTech Discovery Toast when first reached in session or lifetime
                 if (_sessionDiscovered.Add(nextTierIndex))
@@ -506,6 +521,7 @@ namespace CosmosMerge.Core
                 SaveService.Instance.RecordLevelWin(ActiveLevel.levelNumber, stars, ActiveLevel.coinReward);
             }
 
+            AchievementsAndLeaderboardService.Instance?.RecordLevelCleared(ActiveLevel.levelNumber);
             SetState(GameState.LevelComplete);
             AudioManager.Instance?.PlayLevelWin();
         }
@@ -521,6 +537,7 @@ namespace CosmosMerge.Core
                 isNewBest = true;
                 SaveService.Instance?.TrySetBestScore(ActiveTheme.themeId, BestScore);
             }
+            AchievementsAndLeaderboardService.Instance?.RecordScore(Score);
             OnScoreChanged?.Invoke(Score, BestScore, isNewBest);
         }
 
@@ -589,11 +606,12 @@ namespace CosmosMerge.Core
 
         private void EnsureDefaultThemesInMemory()
         {
-            if (availableThemes != null && availableThemes.Count > 0) return;
+            if (availableThemes != null && availableThemes.Count >= 3) return;
             availableThemes = new List<ThemeConfig>
             {
                 CreatePlanetsThemeRuntime(),
-                CreateFruitsThemeRuntime()
+                CreateFruitsThemeRuntime(),
+                CreateOceanThemeRuntime()
             };
         }
 
@@ -647,6 +665,33 @@ namespace CosmosMerge.Core
                 Tier(8, "Pineapple", 0.92f, 512, "#EAB308", "#FDE047", DecorationType.SeedSpecks, "One pineapple is actually dozens of small berries fused together!", "Cosmic/Fruits/fruit_8"),
                 Tier(9, "Melon", 1.04f, 1024, "#10B981", "#A7F3D0", DecorationType.LeafStem, "Cantaloupe melons are around 90% water — super refreshing!", "Cosmic/Fruits/fruit_9"),
                 Tier(10, "Watermelon", 1.16f, 2048, "#16A34A", "#F43F5E", DecorationType.SeedSpecks, "Watermelons are both a fruit and a vegetable — related to cucumbers!", "Cosmic/Fruits/fruit_10")
+            };
+            return theme;
+        }
+
+        public static ThemeConfig CreateOceanThemeRuntime()
+        {
+            var theme = ScriptableObject.CreateInstance<ThemeConfig>();
+            theme.themeId = "ocean";
+            theme.themeTitle = "Deep Ocean";
+            theme.subtitle = "Discover glowing sea creatures & marine biology!";
+            theme.unlockedByDefault = false;
+            theme.backgroundColor = Palette.Hex("#071B2E");
+            theme.jarTintColor = Palette.Hex("#0A2540");
+            theme.trimColor = Palette.NeonCyan;
+            theme.tiers = new List<MergeTierData>
+            {
+                Tier(0, "Shrimp", 0.23f, 2, "#FB7185", "#FDE047", DecorationType.OceanCaustics, "Clean-up shrimp set up underwater cleaning stations to help bigger fish!", "Cosmic/Ocean/ocean_0"),
+                Tier(1, "Clownfish", 0.30f, 4, "#F97316", "#F8FAFC", DecorationType.OceanCaustics, "Clownfish live safely inside stinging sea anemones thanks to a special slime coat!", "Cosmic/Ocean/ocean_1"),
+                Tier(2, "Crab", 0.37f, 8, "#EF4444", "#FCA5A5", DecorationType.OceanCaustics, "Most crabs walk sideways because their leg joints bend outward cleanly!", "Cosmic/Ocean/ocean_2"),
+                Tier(3, "Sea Turtle", 0.45f, 16, "#10B981", "#A7F3D0", DecorationType.OceanCaustics, "Sea turtles navigate thousands of miles using Earth's magnetic field!", "Cosmic/Ocean/ocean_3"),
+                Tier(4, "Octopus", 0.54f, 32, "#A855F7", "#F472B6", DecorationType.OceanCaustics, "An octopus has three hearts and blue copper-based blood!", "Cosmic/Ocean/ocean_4"),
+                Tier(5, "Penguin", 0.63f, 64, "#334155", "#38BDF8", DecorationType.OceanCaustics, "Emperor penguins can dive deeper than 500 meters on a single breath!", "Cosmic/Ocean/ocean_5"),
+                Tier(6, "Dolphin", 0.72f, 128, "#0EA5E9", "#BAE6FD", DecorationType.OceanCaustics, "Dolphins call each other using unique signature whistles like names!", "Cosmic/Ocean/ocean_6"),
+                Tier(7, "Manta Ray", 0.81f, 256, "#6366F1", "#67E8F9", DecorationType.OceanCaustics, "Manta rays have the largest brains of all fish in the ocean!", "Cosmic/Ocean/ocean_7"),
+                Tier(8, "Hammerhead", 0.92f, 512, "#0284C7", "#E2E8F0", DecorationType.OceanCaustics, "A hammerhead shark's wide head gives it a full 360-degree view!", "Cosmic/Ocean/ocean_8"),
+                Tier(9, "Orca Whale", 1.04f, 1024, "#1E293B", "#F8FAFC", DecorationType.OceanCaustics, "Orcas live in tight family pods and teach hunting skills to their calves!", "Cosmic/Ocean/ocean_9"),
+                Tier(10, "Blue Whale", 1.16f, 2048, "#1D4ED8", "#38BDF8", DecorationType.OceanCaustics, "The Blue Whale is the largest animal ever to live — its heart is the size of a car!", "Cosmic/Ocean/ocean_10")
             };
             return theme;
         }

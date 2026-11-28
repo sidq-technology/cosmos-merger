@@ -7,6 +7,7 @@ using CosmosMerge.Monetization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -28,6 +29,8 @@ namespace CosmosMerge.UI
         private RectTransform _levelWinPanel;
         private RectTransform _vipPanel;
         private RectTransform _toastPanel;
+        private RectTransform _fingerGuideRoot;
+        private RectTransform _fingerPointer;
 
         private AtlasAndMapModals _modals;
 
@@ -67,9 +70,11 @@ namespace CosmosMerge.UI
         private TextMeshProUGUI _reviveBtnLabel;
 
         // Level Win Modal
+        private TextMeshProUGUI _winBannerText;
         private TextMeshProUGUI _winTitleText;
         private TextMeshProUGUI _winRewardText;
         private TextMeshProUGUI _winFactText;
+        private TextMeshProUGUI _winNextBtnLabel;
         private readonly UnityEngine.UI.Image[] _winStarImages = new UnityEngine.UI.Image[3];
 
         // VIP & Settings
@@ -109,6 +114,36 @@ namespace CosmosMerge.UI
             UnbindEvents();
         }
 
+        private void Update()
+        {
+            // Support Android hardware / gesture Back button cleanly
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                if (_modals != null && _modals.IsAnyOpen)
+                {
+                    _modals.CloseAll();
+                    return;
+                }
+                if (_vipPanel != null && _vipPanel.gameObject.activeSelf)
+                {
+                    AudioManager.Instance?.PlayUiClick();
+                    _vipPanel.gameObject.SetActive(false);
+                    return;
+                }
+                if (_pausePanel != null && _pausePanel.gameObject.activeSelf)
+                {
+                    _pausePanel.gameObject.SetActive(false);
+                    if (GameManager.Instance != null && GameManager.Instance.State == GameState.Paused)
+                        GameManager.Instance.ResumeRun();
+                    return;
+                }
+                if (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)
+                {
+                    GameManager.Instance.PauseRun();
+                }
+            }
+        }
+
         private void BindEvents()
         {
             if (GameManager.Instance != null)
@@ -121,9 +156,12 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTierDiscovered += HandleTierDiscovered;
                 GameManager.Instance.OnThemeChanged += HandleThemeChanged;
                 GameManager.Instance.OnLevelProgressChanged += HandleLevelProgressChanged;
+                GameManager.Instance.OnFirstDropCompleted += HandleFirstDropCompleted;
             }
             if (SaveService.Instance != null)
                 SaveService.Instance.OnDataChanged += RefreshStaticLabels;
+            if (AchievementsAndLeaderboardService.Instance != null)
+                AchievementsAndLeaderboardService.Instance.OnAchievementUnlocked += HandleAchievementUnlocked;
         }
 
         private void UnbindEvents()
@@ -137,9 +175,12 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTierDiscovered -= HandleTierDiscovered;
                 GameManager.Instance.OnThemeChanged -= HandleThemeChanged;
                 GameManager.Instance.OnLevelProgressChanged -= HandleLevelProgressChanged;
+                GameManager.Instance.OnFirstDropCompleted -= HandleFirstDropCompleted;
             }
             if (SaveService.Instance != null)
                 SaveService.Instance.OnDataChanged -= RefreshStaticLabels;
+            if (AchievementsAndLeaderboardService.Instance != null)
+                AchievementsAndLeaderboardService.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
         }
 
         private void EnsureEventSystem()
@@ -189,7 +230,8 @@ namespace CosmosMerge.UI
             _modals = new AtlasAndMapModals(
                 root,
                 levelNum => StartCoroutine(TransitionAndRun(() => GameManager.Instance?.StartLevel(levelNum))),
-                themeId => StartCoroutine(TransitionAndRun(() => GameManager.Instance?.StartEndless(themeId))));
+                themeId => StartCoroutine(TransitionAndRun(() => GameManager.Instance?.StartEndless(themeId))),
+                OpenVipModal);
             _fadeGroup = BuildFadeOverlay(root);
         }
 
@@ -280,7 +322,7 @@ namespace CosmosMerge.UI
                 new Vector2(940f, 450f), Palette.UiPanel, Palette.NeonMagenta, 32);
             heroCard.anchoredPosition = new Vector2(0f, -145f);
 
-            UiKit.CreateTmp(heroCard, "AdventureBadge", "CAMPAIGN ADVENTURE (20 LEVELS)", 24f, FontStyles.Bold, Palette.NeonMagenta,
+            UiKit.CreateTmp(heroCard, "AdventureBadge", "CAMPAIGN ADVENTURE (30 LEVELS)", 24f, FontStyles.Bold, Palette.NeonMagenta,
                 new Vector2(0f, 170f), new Vector2(800f, 38f));
 
             _homeLevelObjectiveText = UiKit.CreateTmp(heroCard, "HomeGoal", "LEVEL 1: FIRST ORBIT  •  Target: Mars",
@@ -300,15 +342,18 @@ namespace CosmosMerge.UI
                     StartCoroutine(TransitionAndRun(() => GameManager.Instance?.StartEndless()));
                 }, 30f);
 
-            // Bottom Navigation Row (Level Map, Cosmic Atlas, VIP Pass)
-            UiKit.CreateActionButton(panel, "OpenMapBtn", "LEVELS\n(1 - 20)", Palette.UiPanelElevated, Palette.NeonCyan,
-                new Vector2(-315f, -520f), new Vector2(290f, 130f), () => _modals?.OpenLevelMap(), 26f);
+            // Bottom Navigation Row (Level Map, Cosmic Atlas, Trophies & Ranks, VIP Pass)
+            UiKit.CreateActionButton(panel, "OpenMapBtn", "LEVELS\n1 - 30", Palette.UiPanelElevated, Palette.NeonCyan,
+                new Vector2(-366f, -520f), new Vector2(226f, 130f), () => _modals?.OpenLevelMap(), 23f);
 
             UiKit.CreateActionButton(panel, "OpenAtlasBtn", "COSMIC\nATLAS", Palette.UiPanelElevated, Palette.AccentGold,
-                new Vector2(0f, -520f), new Vector2(290f, 130f), () => _modals?.OpenCosmicAtlas(), 26f);
+                new Vector2(-122f, -520f), new Vector2(226f, 130f), () => _modals?.OpenCosmicAtlas(), 23f);
+
+            UiKit.CreateActionButton(panel, "OpenRanksBtn", "TROPHIES\n& RANKS", Palette.UiPanelElevated, Palette.SuccessMint,
+                new Vector2(122f, -520f), new Vector2(226f, 130f), () => _modals?.OpenHallOfFame(), 23f);
 
             UiKit.CreateActionButton(panel, "OpenVipMainBtn", "VIP PASS\nNO ADS", Palette.VipPurple, Palette.UiTextPrimary,
-                new Vector2(315f, -520f), new Vector2(290f, 130f), OpenVipModal, 26f);
+                new Vector2(366f, -520f), new Vector2(226f, 130f), OpenVipModal, 23f);
 
             UiKit.CreateTmp(panel, "FooterNote", "All Ages Family Arcade  •  Play Offline Anywhere", 23f, FontStyles.Normal, Palette.UiTextMuted,
                 new Vector2(0f, -660f), new Vector2(820f, 40f));
@@ -410,6 +455,22 @@ namespace CosmosMerge.UI
             hlg.spacing = 6f;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+
+            // 4. First-Drop Finger Tutorial Hint Overlay (non-blocking)
+            _fingerGuideRoot = UiKit.CreateEmptyRect(panel, "FingerTutorialHint", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            _fingerGuideRoot.sizeDelta = new Vector2(540f, 160f);
+            _fingerGuideRoot.anchoredPosition = new Vector2(0f, 40f);
+            var hintPill = UiKit.CreateNeonBorderPanel(_fingerGuideRoot, "HintBg", new Vector2(0.5f, 0.5f),
+                new Vector2(480f, 64f), Palette.UiPanelElevated, Palette.NeonCyan, 20);
+            hintPill.anchoredPosition = new Vector2(0f, -45f);
+            hintPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            UiKit.CreateTmp(hintPill, "HintTxt", "DRAG & RELEASE TO DROP!", 22f, FontStyles.Bold, Palette.UiTextPrimary,
+                Vector2.zero, new Vector2(450f, 44f));
+
+            var fingerImg = UiKit.CreateIconImage(_fingerGuideRoot, "FingerRing", SpriteFactory.GetGlowingRingSprite(Palette.AccentGold),
+                new Vector2(0f, 22f), new Vector2(64f, 64f));
+            _fingerPointer = fingerImg.rectTransform;
+            _fingerGuideRoot.gameObject.SetActive(false);
 
             return panel;
         }
@@ -527,8 +588,8 @@ namespace CosmosMerge.UI
             var card = UiKit.CreateNeonBorderPanel(panel, "LevelWinCard", new Vector2(0.5f, 0.5f),
                 new Vector2(860f, 920f), Palette.SpaceVioletDeep, Palette.AccentGold, 32);
 
-            UiKit.CreateTmp(card, "WinBanner", "LEVEL COMPLETE!", 58f, FontStyles.Bold, Palette.SuccessMint,
-                new Vector2(0f, 345f), new Vector2(760f, 76f));
+            _winBannerText = UiKit.CreateTmp(card, "WinBanner", "LEVEL COMPLETE!", 54f, FontStyles.Bold, Palette.SuccessMint,
+                new Vector2(0f, 345f), new Vector2(780f, 76f));
 
             _winTitleText = UiKit.CreateTmp(card, "WinSub", "LEVEL 1: FIRST ORBIT", 30f, FontStyles.Bold, Palette.UiTextPrimary,
                 new Vector2(0f, 270f), new Vector2(740f, 44f));
@@ -547,15 +608,21 @@ namespace CosmosMerge.UI
                 new Vector2(0f, -70f), new Vector2(740f, 90f));
             _winFactText.textWrappingMode = TextWrappingModes.Normal;
 
-            UiKit.CreateActionButton(card, "NextLevelBtn", "NEXT LEVEL", Palette.SuccessMint, Palette.SpaceDeep,
+            var nextBtn = UiKit.CreateActionButton(card, "NextLevelBtn", "NEXT LEVEL", Palette.SuccessMint, Palette.SpaceDeep,
                 new Vector2(0f, -195f), new Vector2(580f, 114f), () =>
                 {
                     var gm = GameManager.Instance;
+                    if (gm != null && gm.ActiveLevel != null && gm.ActiveLevel.levelNumber >= gm.CampaignLevels.Count)
+                    {
+                        StartCoroutine(TransitionAndRun(() => gm.StartEndless()));
+                        return;
+                    }
                     int next = gm != null && gm.ActiveLevel != null
                         ? Mathf.Min(gm.ActiveLevel.levelNumber + 1, gm.CampaignLevels.Count)
                         : 1;
                     StartCoroutine(TransitionAndRun(() => gm?.StartLevel(next)));
                 }, 36f);
+            _winNextBtnLabel = nextBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             UiKit.CreateActionButton(card, "WinHomeBtn", "HOME MENU", Palette.UiPanelElevated, Palette.UiTextPrimary,
                 new Vector2(0f, -335f), new Vector2(360f, 84f), () => GameManager.Instance?.ReturnToTitle(), 28f);
@@ -645,6 +712,12 @@ namespace CosmosMerge.UI
             }
             else if (state == GameState.LevelComplete && gm != null && gm.ActiveLevel != null)
             {
+                bool isFinalLevel = gm.ActiveLevel.levelNumber >= gm.CampaignLevels.Count;
+                if (_winBannerText != null)
+                    _winBannerText.text = isFinalLevel ? "ALL 30 LEVELS MASTERED!" : "LEVEL COMPLETE!";
+                if (_winNextBtnLabel != null)
+                    _winNextBtnLabel.text = isFinalLevel ? "PLAY ENDLESS MODE" : "NEXT LEVEL";
+
                 _winTitleText.text = $"LEVEL {gm.ActiveLevel.levelNumber}: {gm.ActiveLevel.levelTitle.ToUpperInvariant()}";
                 _winRewardText.text = $"+{gm.ActiveLevel.coinReward} COINS EARNED!";
                 var targetTier = gm.ActiveTheme != null ? gm.ActiveTheme.GetTier(gm.ActiveLevel.targetTierIndex) : null;
@@ -660,8 +733,21 @@ namespace CosmosMerge.UI
                 MonetizationCoordinator.Instance?.TryShowInterstitialOnGameOver();
             }
 
+            if (_fingerGuideRoot != null)
+            {
+                bool showTutorial = state == GameState.Playing &&
+                                    (SaveService.Instance == null || !SaveService.Instance.Data.hasCompletedFirstDropTutorial);
+                _fingerGuideRoot.gameObject.SetActive(showTutorial);
+            }
+
             HandleLevelProgressChanged();
             RefreshStaticLabels();
+        }
+
+        private void HandleFirstDropCompleted()
+        {
+            if (_fingerGuideRoot != null)
+                _fingerGuideRoot.gameObject.SetActive(false);
         }
 
         private void HandleScoreChanged(int score, int best, bool isNewBest)
@@ -772,15 +858,29 @@ namespace CosmosMerge.UI
         {
             if (tier == null || GameManager.Instance == null) return;
             if (_toastRoutine != null) StopCoroutine(_toastRoutine);
-            _toastRoutine = StartCoroutine(ShowToastRoutine(GameManager.Instance.ActiveTheme.themeId, tier, isFirstEver));
+            _toastRoutine = StartCoroutine(ShowToastRoutine(
+                SpriteFactory.GetTierSprite(GameManager.Instance.ActiveTheme.themeId, tier),
+                (isFirstEver ? "NEW DISCOVERY: " : "MERGED: ") + tier.displayName.ToUpperInvariant(),
+                tier.funFact));
         }
 
-        private IEnumerator ShowToastRoutine(string themeId, MergeTierData tier, bool isFirstEver)
+        private void HandleAchievementUnlocked(AchievementDefinition ach)
+        {
+            if (ach == null) return;
+            if (_toastRoutine != null) StopCoroutine(_toastRoutine);
+            _toastRoutine = StartCoroutine(ShowToastRoutine(
+                SpriteFactory.GetStarSprite(),
+                $"ACHIEVEMENT: {ach.title.ToUpperInvariant()} (+{ach.rewardCoins} C)",
+                ach.description));
+        }
+
+        private IEnumerator ShowToastRoutine(Sprite icon, string title, string body)
         {
             _toastPanel.gameObject.SetActive(true);
-            _toastIconImg.sprite = SpriteFactory.GetTierSprite(themeId, tier);
-            _toastTitleText.text = (isFirstEver ? "NEW DISCOVERY: " : "MERGED: ") + tier.displayName.ToUpperInvariant();
-            _toastFactText.text = tier.funFact;
+            _toastIconImg.sprite = icon;
+            _toastIconImg.color = Color.white;
+            _toastTitleText.text = title;
+            _toastFactText.text = body;
 
             _toastPanel.localScale = Vector3.one * 0.85f;
             yield return Ease.Tween(0.28f, t =>
@@ -950,6 +1050,12 @@ namespace CosmosMerge.UI
                         rt.anchoredPosition = b + new Vector2(Mathf.Sin(t * 0.7f + i * 1.4f) * 18f, Mathf.Cos(t * 0.9f + i) * 22f);
                         rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 0.5f + i) * 8f);
                     }
+                }
+
+                if (_fingerGuideRoot != null && _fingerGuideRoot.gameObject.activeInHierarchy && _fingerPointer != null)
+                {
+                    float t = Time.unscaledTime;
+                    _fingerPointer.anchoredPosition = new Vector2(Mathf.Sin(t * 2.4f) * 165f, 22f);
                 }
                 yield return null;
             }

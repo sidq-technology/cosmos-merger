@@ -172,6 +172,78 @@ namespace CosmosMerge.Core
                     levelTitle = "Grand Watermelon", objectiveSummary = "Create the Giant Watermelon!",
                     targetTierIndex = 10, targetCount = 1, maxDrops = 55,
                     preSpawnTiers = new[] { 2, 3, 1 }, hasFrozenOrb = true, coinReward = 350
+                },
+
+                // World 3: Deep Ocean Odyssey (Levels 21 - 30)
+                new LevelConfig
+                {
+                    levelNumber = 21, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Coral Reef", objectiveSummary = "Create 1 Sea Turtle",
+                    targetTierIndex = 3, targetCount = 1, maxDrops = 0,
+                    coinReward = 70
+                },
+                new LevelConfig
+                {
+                    levelNumber = 22, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Kelp Forest", objectiveSummary = "Create 1 Octopus",
+                    targetTierIndex = 4, targetCount = 1, maxDrops = 0,
+                    coinReward = 85
+                },
+                new LevelConfig
+                {
+                    levelNumber = 23, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Wave Hopper", objectiveSummary = "Create 1 Penguin (Bouncy Tides!)",
+                    targetTierIndex = 5, targetCount = 1, maxDrops = 0,
+                    orbBounciness = 0.28f, coinReward = 100
+                },
+                new LevelConfig
+                {
+                    levelNumber = 24, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Dolphin Cove", objectiveSummary = "Create 1 Dolphin",
+                    targetTierIndex = 6, targetCount = 1, maxDrops = 0,
+                    preSpawnTiers = new[] { 0, 1, 2 }, coinReward = 115
+                },
+                new LevelConfig
+                {
+                    levelNumber = 25, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Manta Current", objectiveSummary = "Create 1 Manta Ray in 36 Drops",
+                    targetTierIndex = 7, targetCount = 1, maxDrops = 36,
+                    coinReward = 170
+                },
+                new LevelConfig
+                {
+                    levelNumber = 26, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Glacier Bay", objectiveSummary = "Create 1 Hammerhead (Thaw Ice!)",
+                    targetTierIndex = 8, targetCount = 1, maxDrops = 0,
+                    preSpawnTiers = new[] { 1, 2 }, hasFrozenOrb = true, coinReward = 150
+                },
+                new LevelConfig
+                {
+                    levelNumber = 27, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Twin Dolphins", objectiveSummary = "Create 2 Dolphins",
+                    targetTierIndex = 6, targetCount = 2, maxDrops = 0,
+                    orbBounciness = 0.25f, coinReward = 160
+                },
+                new LevelConfig
+                {
+                    levelNumber = 28, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Orca Trench", objectiveSummary = "Create 1 Orca Whale",
+                    targetTierIndex = 9, targetCount = 1, maxDrops = 0,
+                    jarWidthScale = 0.90f, preSpawnTiers = new[] { 1, 2, 1 }, coinReward = 190
+                },
+                new LevelConfig
+                {
+                    levelNumber = 29, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Abyssal Surge", objectiveSummary = "Create 1 Orca in 42 Drops",
+                    targetTierIndex = 9, targetCount = 1, maxDrops = 42,
+                    jarWidthScale = 0.90f, hasFrozenOrb = true, coinReward = 240
+                },
+                new LevelConfig
+                {
+                    levelNumber = 30, worldTitle = "Deep Ocean", themeId = "ocean",
+                    levelTitle = "Leviathan Crown", objectiveSummary = "Merge up to the Blue Whale!",
+                    targetTierIndex = 10, targetCount = 1, maxDrops = 55,
+                    preSpawnTiers = new[] { 2, 3, 1 }, hasFrozenOrb = true, coinReward = 450
                 }
             };
         }

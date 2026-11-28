@@ -321,10 +321,80 @@ namespace CosmosMerge.Core
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu);
         }
 
+        public static Sprite BuildPbrOceanOrbSpriteHighRes(MergeTierData tier, int size = 256)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[size * size];
+            float center = (size - 1) * 0.5f;
+            float orbR = size * 0.44f;
+            float ppu = orbR * 2f;
+            Vector3 lightDir = new Vector3(-0.45f, 0.55f, 0.70f).normalized;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    Color outCol = Color.clear;
+
+                    float bodyAlpha = Mathf.Clamp01((orbR - dist) * 0.85f);
+                    if (bodyAlpha > 0f)
+                    {
+                        float nx = dx / orbR;
+                        float ny = dy / orbR;
+                        float nz = Mathf.Sqrt(Mathf.Clamp01(1f - nx * nx - ny * ny));
+                        Vector3 n = new Vector3(nx, ny, nz);
+
+                        float diff = Mathf.Clamp01(Vector3.Dot(n, lightDir));
+                        float fresnel = Mathf.Pow(1f - nz, 2.2f);
+                        float caustic = Mathf.PerlinNoise(nx * 5.2f + tier.tierIndex * 1.9f, ny * 5.2f + 2.7f);
+                        float ripple = Mathf.Sin((nx * 6f - ny * 4f) + caustic * 4f) * 0.5f + 0.5f;
+
+                        // Luminous bioluminescent pearl-bubble + rich ocean creature band inside
+                        Color baseCol = Color.Lerp(tier.primaryColor * 0.40f, tier.primaryColor, 0.30f + 0.72f * diff);
+                        baseCol = Color.Lerp(baseCol, tier.accentColor, ripple * 0.32f + caustic * 0.16f);
+
+                        // Inner stylized crest/fin silhouette band for marine flair
+                        float band = Mathf.Exp(-Mathf.Pow((ny + Mathf.Sin(nx * 4f) * 0.12f) * 4.5f, 2f));
+                        baseCol = Color.Lerp(baseCol, tier.accentColor, band * 0.25f);
+
+                        float spec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, (lightDir + Vector3.forward).normalized)), 28f);
+                        baseCol = Color.Lerp(baseCol, Color.white, spec * 0.88f);
+                        baseCol += new Color(Palette.NeonCyan.r, Palette.NeonCyan.g, Palette.NeonCyan.b, 0f) * fresnel * 0.45f;
+                        baseCol.a = bodyAlpha;
+                        outCol = baseCol;
+                    }
+
+                    // Bubble sparkles outside upper-right rim
+                    float bDist = Vector2.Distance(new Vector2(dx / orbR, dy / orbR), new Vector2(0.76f, 0.76f));
+                    if (bDist < 0.14f)
+                    {
+                        Color bubble = new Color(Palette.IceBlue.r, Palette.IceBlue.g, Palette.IceBlue.b,
+                            Mathf.Clamp01((0.14f - bDist) * 14f) * 0.78f);
+                        outCol = AlphaBlend(outCol, bubble);
+                    }
+
+                    px[y * size + x] = outCol;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu);
+        }
+
         private static Sprite BuildOrbSprite(MergeTierData tier)
         {
             if (tier.decoration == DecorationType.LeafStem || tier.decoration == DecorationType.SeedSpecks)
                 return BuildGlossyFruitSpriteHighRes(tier, 256);
+            if (tier.decoration == DecorationType.OceanCaustics)
+                return BuildPbrOceanOrbSpriteHighRes(tier, 256);
 
             const int size = 256;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
