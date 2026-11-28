@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af041671185894f4ea35d5d997ff1572, type: 3}
+  m_Name: PlanetsTheme
+  m_EditorClassIdentifier: Assembly-CSharp::CosmosMerge.Core.ThemeConfig
+  themeId: planets
+  themeTitle: Solar System
+  subtitle: Merge cosmic worlds & learn space facts!
+  unlockedByDefault: 1
+  backgroundColor: {r: 0.050980393, g: 0.07450981, b: 0.14901961, a: 1}
+  jarTintColor: {r: 0.06666667, g: 0.09803922, b: 0.21176471, a: 1}
+  trimColor: {r: 0.32156864, g: 0.4509804, b: 0.72156864, a: 1}
+  tiers:
+  - tierIndex: 0
+    displayName: Asteroid
+    radius: 0.23
+    scoreValue: 2
+    primaryColor: {r: 0.5529412, g: 0.6, b: 0.68235296, a: 1}
+    accentColor: {r: 0.36078432, g: 0.40392157, b: 0.49019608, a: 1}
+    decoration: 1
+    funFact: Asteroids are rocky leftovers from when our solar system formed 4.6B years ago!
+    customSprite: {fileID: 0}
+  - tierIndex: 1
+    displayName: Moon
+    radius: 0.3
+    scoreValue: 4
+    primaryColor: {r: 0.79607844, g: 0.8352941, b: 0.88235295, a: 1}
+    accentColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
+    decoration: 1
+    funFact: The Moon is drifting away from Earth by about 3.8 cm every year!
+    customSprite: {fileID: 0}
+  - tierIndex: 2
+    displayName: Mercury
+    radius: 0.37
+    scoreValue: 8
+    primaryColor: {r: 0.6901961, g: 0.65882355, b: 0.62352943, a: 1}
+    accentColor: {r: 0.49803922, g: 0.46666667, b: 0.43137255, a: 1}
+    decoration: 1
+    funFact: "Mercury zips around the Sun fastest \u2014 a year there is just 88 Earth days!"
+    customSprite: {fileID: 0}
+  - tierIndex: 3
+    displayName: Mars
+    radius: 0.45
+    scoreValue: 16
+    primaryColor: {r: 0.90588236, g: 0.43529412, b: 0.31764707, a: 1}
+    accentColor: {r: 0.61960787, g: 0.23137255, b: 0.14117648, a: 1}
+    decoration: 1
+    funFact: Mars hosts Olympus Mons, a volcano three times taller than Mount Everest!
+    customSprite: {fileID: 0}
+  - tierIndex: 4
+    displayName: Venus
+    radius: 0.54
+    scoreValue: 32
+    primaryColor: {r: 0.95686275, g: 0.63529414, b: 0.38039216, a: 1}
+    accentColor: {r: 0.9137255, g: 0.76862746, b: 0.41568628, a: 1}
+    decoration: 0
+    funFact: "Venus spins backward compared to most planets \u2014 the Sun rises in the west!"
+    customSprite: {fileID: 0}
+  - tierIndex: 5
+    displayName: Earth
+    radius: 0.63
+    scoreValue: 64
+    primaryColor: {r: 0.22745098, g: 0.5254902, b: 1, a: 1}
+    accentColor: {r: 0.18039216, g: 0.76862746, b: 0.7137255, a: 1}
+    decoration: 0
+    funFact: Earth is the only known world with liquid oceans on its surface!
+    customSprite: {fileID: 0}
+  - tierIndex: 6
+    displayName: Neptune
+    radius: 0.72
+    scoreValue: 128
+    primaryColor: {r: 0.2627451, g: 0.38039216, b: 0.93333334, a: 1}
+    accentColor: {r: 0.44705883, g: 0.03529412, b: 0.7176471, a: 1}
+    decoration: 0
+    funFact: Neptune has the fastest winds in the solar system, over 2,000 km/h!
+    customSprite: {fileID: 0}
+  - tierIndex: 7
+    displayName: Uranus
+    radius: 0.81
+    scoreValue: 256
+    primaryColor: {r: 0.29803923, g: 0.7882353, b: 0.9411765, a: 1}
+    accentColor: {r: 0.5647059, g: 0.8784314, b: 0.9372549, a: 1}
+    decoration: 2
+    funFact: Uranus rolls on its side at a 98-degree tilt as it orbits the Sun!
+    customSprite: {fileID: 0}
+  - tierIndex: 8
+    displayName: Saturn
+    radius: 0.92
+    scoreValue: 512
+    primaryColor: {r: 0.9529412, g: 0.7764706, b: 0.46666667, a: 1}
+    accentColor: {r: 0.99215686, g: 0.9019608, b: 0.5411765, a: 1}
+    decoration: 2
+    funFact: Saturn's sparkling rings are made of billions of ice and rock chunks!
+    customSprite: {fileID: 0}
+  - tierIndex: 9
+    displayName: Jupiter
+    radius: 1.04
+    scoreValue: 1024
+    primaryColor: {r: 0.8784314, g: 0.47843137, b: 0.37254903, a: 1}
+    accentColor: {r: 0.9490196, g: 0.8, b: 0.56078434, a: 1}
+    decoration: 0
+    funFact: Jupiter is so huge that over 1,300 Earths could fit inside it!
+    customSprite: {fileID: 0}
+  - tierIndex: 10
+    displayName: Sun
+    radius: 1.16
+    scoreValue: 2048
+    primaryColor: {r: 1, g: 0.7176471, b: 0.011764706, a: 1}
+    accentColor: {r: 0.9843137, g: 0.52156866, b: 0, a: 1}
+    decoration: 3
+    funFact: The Sun holds 99.86% of all mass in our entire solar system!
+    customSprite: {fileID: 0}

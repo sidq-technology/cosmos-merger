@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace CosmosMerge.Core
+{
+    [Serializable]
+    public class PlayerProgressData
+    {
+        public int bestScorePlanets;
+        public int bestScoreFruits;
+        public int coins;
+        public string activeThemeId = "planets";
+        public List<string> unlockedThemes = new List<string> { "planets" };
+        public List<string> discoveredTiers = new List<string>();
+        public int shakeCharges = 2;
+        public int popCharges = 2;
+        public float musicVolume = 0.65f;
+        public float sfxVolume = 0.85f;
+        public bool isVipActive;
+        public int gamesPlayed;
+    }
+
+    /// <summary>
+    /// Handles local offline-safe persistence and optional Unity Cloud Save sync.
+    /// </summary>
+    public class SaveService : MonoBehaviour
+    {
+        private const string PrefsKey = "CosmosMerge_Progress_v1";
+
+        public static SaveService Instance { get; private set; }
+        public PlayerProgressData Data { get; private set; }
+
+        public event Action OnDataChanged;
+
+        private bool _cloudSyncInFlight;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            LoadLocal();
+        }
+
+        private async void Start()
+        {
+            await SyncFromCloudIfEnabledAsync();
+        }
+
+        public void LoadLocal()
+        {
+            string raw = PlayerPrefs.GetString(PrefsKey, string.Empty);
+            if (!string.IsNullOrEmpty(raw))
+            {
+                try
+                {
+                    Data = JsonUtility.FromJson<PlayerProgressData>(raw) ?? new PlayerProgressData();
+                }
+                catch
+                {
+                    Data = new PlayerProgressData();
+                }
+            }
+            else
+            {
+                Data = new PlayerProgressData();
+            }
+
+            if (Data.unlockedThemes == null) Data.unlockedThemes = new List<string> { "planets" };
+            if (!Data.unlockedThemes.Contains("planets")) Data.unlockedThemes.Add("planets");
+            if (Data.discoveredTiers == null) Data.discoveredTiers = new List<string>();
+        }
+
+        public void SaveLocal(bool alsoSyncCloud = false)
+        {
+            string json = JsonUtility.ToJson(Data);
+            PlayerPrefs.SetString(PrefsKey, json);
+            PlayerPrefs.Save();
+            OnDataChanged?.Invoke();
+
+            if (alsoSyncCloud && !_cloudSyncInFlight)
+            {
+                _ = SaveToCloudIfEnabledAsync();
+            }
+        }
+
+        public int GetBestScore(string themeId)
+        {
+            return themeId == "fruits" ? Data.bestScoreFruits : Data.bestScorePlanets;
+        }
+
+        public bool TrySetBestScore(string themeId, int score)
+        {
+            if (themeId == "fruits")
+            {
+                if (score <= Data.bestScoreFruits) return false;
+                Data.bestScoreFruits = score;
+            }
+            else
+            {
+                if (score <= Data.bestScorePlanets) return false;
+                Data.bestScorePlanets = score;
+            }
+
+            SaveLocal(alsoSyncCloud: true);
+            return true;
+        }
+
+        public bool IsThemeUnlocked(string themeId)
+        {
+            if (Data.isVipActive || themeId == "planets") return true;
+            return Data.unlockedThemes != null && Data.unlockedThemes.Contains(themeId);
+        }
+
+        public void UnlockTheme(string themeId)
+        {
+            if (Data.unlockedThemes == null) Data.unlockedThemes = new List<string>();
+            if (!Data.unlockedThemes.Contains(themeId))
+            {
+                Data.unlockedThemes.Add(themeId);
+                SaveLocal(alsoSyncCloud: true);
+            }
+        }
+
+        public bool MarkDiscovered(string themeId, int tierIndex)
+        {
+            string key = $"{themeId}:{tierIndex}";
+            if (Data.discoveredTiers.Contains(key)) return false;
+            Data.discoveredTiers.Add(key);
+            SaveLocal(alsoSyncCloud: false);
+            return true;
+        }
+
+        public void SetVipActive(bool active)
+        {
+            if (Data.isVipActive == active) return;
+            Data.isVipActive = active;
+            SaveLocal(alsoSyncCloud: true);
+        }
+
+        private async Task SyncFromCloudIfEnabledAsync()
+        {
+            try
+            {
+                if (!await LiveOps.IsEnabledAsync()) return;
+                var cloudData = await PlayerSave.LoadAsync<PlayerProgressData>(null);
+                if (cloudData == null) return;
+
+                // Merge conservatively so offline progress is never overwritten
+                Data.bestScorePlanets = Mathf.Max(Data.bestScorePlanets, cloudData.bestScorePlanets);
+                Data.bestScoreFruits = Mathf.Max(Data.bestScoreFruits, cloudData.bestScoreFruits);
+                Data.coins = Mathf.Max(Data.coins, cloudData.coins);
+                Data.isVipActive = Data.isVipActive || cloudData.isVipActive;
+
+                if (cloudData.unlockedThemes != null)
+                {
+                    foreach (var t in cloudData.unlockedThemes)
+                        if (!Data.unlockedThemes.Contains(t)) Data.unlockedThemes.Add(t);
+                }
+                if (cloudData.discoveredTiers != null)
+                {
+                    foreach (var d in cloudData.discoveredTiers)
+                        if (!Data.discoveredTiers.Contains(d)) Data.discoveredTiers.Add(d);
+                }
+
+                SaveLocal(alsoSyncCloud: false);
+            }
+            catch
+            {
+                // Offline-safe: ignore cloud errors
+            }
+        }
+
+        private async Task SaveToCloudIfEnabledAsync()
+        {
+            _cloudSyncInFlight = true;
+            try
+            {
+                if (!await LiveOps.IsEnabledAsync()) return;
+                await PlayerSave.SaveAsync(Data);
+            }
+            catch
+            {
+                // Offline-safe
+            }
+            finally
+            {
+                _cloudSyncInFlight = false;
+            }
+        }
+    }
+}

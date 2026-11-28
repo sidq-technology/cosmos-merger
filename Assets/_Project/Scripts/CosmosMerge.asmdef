@@ -1,0 +1,26 @@
+{
+  "name": "CosmosMerge",
+  "rootNamespace": "CosmosMerge",
+  "references": [
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "Unity.LevelPlay",
+    "Unity.Purchasing",
+    "Unity.Purchasing.Stores",
+    "Unity.Services.Core",
+    "Unity.Services.Authentication",
+    "Unity.Services.CloudSave",
+    "PlayerAuthentication",
+    "LiveOps",
+    "PlayerSave"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

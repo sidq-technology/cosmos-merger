@@ -1,0 +1,75 @@
+using NUnit.Framework;
+using CosmosMerge.Core;
+using CosmosMerge.Monetization;
+
+namespace CosmosMerge.Tests
+{
+    public class CosmosMergeTests
+    {
+        [Test]
+        public void PlanetsTheme_HasElevenAscendingTiersWithFacts()
+        {
+            var theme = GameManager.CreatePlanetsThemeRuntime();
+            Assert.AreEqual("planets", theme.themeId);
+            Assert.IsTrue(theme.unlockedByDefault);
+            Assert.AreEqual(11, theme.tiers.Count);
+
+            float prevRadius = 0f;
+            int prevScore = 0;
+            for (int i = 0; i < theme.tiers.Count; i++)
+            {
+                var t = theme.tiers[i];
+                Assert.AreEqual(i, t.tierIndex);
+                Assert.Greater(t.radius, prevRadius, $"Tier {i} radius must increase");
+                Assert.Greater(t.scoreValue, prevScore, $"Tier {i} score must increase");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(t.displayName));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(t.funFact));
+                prevRadius = t.radius;
+                prevScore = t.scoreValue;
+            }
+            UnityEngine.Object.DestroyImmediate(theme);
+        }
+
+        [Test]
+        public void FruitsTheme_HasElevenAscendingTiersWithFacts()
+        {
+            var theme = GameManager.CreateFruitsThemeRuntime();
+            Assert.AreEqual("fruits", theme.themeId);
+            Assert.IsFalse(theme.unlockedByDefault);
+            Assert.AreEqual(11, theme.tiers.Count);
+
+            float prevRadius = 0f;
+            for (int i = 0; i < theme.tiers.Count; i++)
+            {
+                var t = theme.tiers[i];
+                Assert.Greater(t.radius, prevRadius);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(t.funFact));
+                prevRadius = t.radius;
+            }
+            UnityEngine.Object.DestroyImmediate(theme);
+        }
+
+        [Test]
+        public void EaseCurves_ReturnExactEndpoints()
+        {
+            Assert.AreEqual(0f, Ease.OutCubic(0f), 0.001f);
+            Assert.AreEqual(1f, Ease.OutCubic(1f), 0.001f);
+            Assert.AreEqual(0f, Ease.OutBack(0f), 0.001f);
+            Assert.AreEqual(1f, Ease.OutBack(1f), 0.001f);
+            Assert.AreEqual(0f, Ease.OutElastic(0f), 0.001f);
+            Assert.AreEqual(1f, Ease.OutElastic(1f), 0.001f);
+        }
+
+        [Test]
+        public void PlayerProgressDefaults_AreValid()
+        {
+            var data = new PlayerProgressData();
+            Assert.AreEqual("planets", data.activeThemeId);
+            Assert.Contains("planets", data.unlockedThemes);
+            Assert.IsFalse(data.isVipActive);
+            Assert.Greater(data.shakeCharges, 0);
+            Assert.Greater(data.popCharges, 0);
+            Assert.AreEqual("vip_monthly_pass", SubscriptionService.VipMonthlyProductId);
+        }
+    }
+}

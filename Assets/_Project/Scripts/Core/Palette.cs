@@ -1,0 +1,36 @@
+using UnityEngine;
+
+namespace CosmosMerge.Core
+{
+    /// <summary>
+    /// Single source of truth for the CosmosMerge art-bible palette.
+    /// </summary>
+    public static class Palette
+    {
+        public static readonly Color SpaceDeep = Hex("#0D1326");
+        public static readonly Color SpaceNebula = Hex("#151F3D");
+        public static readonly Color JarWall = Hex("#24335A");
+        public static readonly Color JarTrim = Hex("#5273B8");
+        public static readonly Color JarInnerBg = Hex("#111936");
+        public static readonly Color DangerRed = Hex("#FF4D6D");
+        public static readonly Color AccentGold = Hex("#FFD166");
+        public static readonly Color UiPanel = Hex("#18223D");
+        public static readonly Color UiPanelElevated = Hex("#223055");
+        public static readonly Color UiBorder = Hex("#3A4F85");
+        public static readonly Color UiTextPrimary = Hex("#F8FAFC");
+        public static readonly Color UiTextMuted = Hex("#94A3B8");
+        public static readonly Color SuccessMint = Hex("#06D6A0");
+        public static readonly Color WarnAmber = Hex("#F59E0B");
+        public static readonly Color VipPurple = Hex("#9D4EDD");
+        public static readonly Color ScrimDark = new Color(0.051f, 0.075f, 0.149f, 0.78f);
+        public static readonly Color AimLine = new Color(0.973f, 0.980f, 0.988f, 0.35f);
+        public static readonly Color SpriteIdentity = new Color(1f, 1f, 1f, 1f);
+
+        public static Color Hex(string hex)
+        {
+            return ColorUtility.TryParseHtmlString(hex, out Color color)
+                ? color
+                : new Color(1f, 0f, 1f, 1f);
+        }
+    }
+}

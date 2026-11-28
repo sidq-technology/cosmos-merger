@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af041671185894f4ea35d5d997ff1572, type: 3}
+  m_Name: FruitsTheme
+  m_EditorClassIdentifier: Assembly-CSharp::CosmosMerge.Core.ThemeConfig
+  themeId: fruits
+  themeTitle: Cute Fruits
+  subtitle: Juicy orchard merge & healthy food facts!
+  unlockedByDefault: 0
+  backgroundColor: {r: 0.101960786, g: 0.078431375, b: 0.18039216, a: 1}
+  jarTintColor: {r: 0.14509805, g: 0.11372549, b: 0.23921569, a: 1}
+  trimColor: {r: 0.54509807, g: 0.36078432, b: 0.9647059, a: 1}
+  tiers:
+  - tierIndex: 0
+    displayName: Blueberry
+    radius: 0.23
+    scoreValue: 2
+    primaryColor: {r: 0.30980393, g: 0.27450982, b: 0.8980392, a: 1}
+    accentColor: {r: 0.5058824, g: 0.54901963, b: 0.972549, a: 1}
+    decoration: 4
+    funFact: Blueberries are tiny brain-boosters packed with antioxidants!
+    customSprite: {fileID: 0}
+  - tierIndex: 1
+    displayName: Cherry
+    radius: 0.3
+    scoreValue: 4
+    primaryColor: {r: 0.88235295, g: 0.11372549, b: 0.28235295, a: 1}
+    accentColor: {r: 0.9843137, g: 0.44313726, b: 0.52156866, a: 1}
+    decoration: 4
+    funFact: Sweet cherries belong to the rose family of plants!
+    customSprite: {fileID: 0}
+  - tierIndex: 2
+    displayName: Strawberry
+    radius: 0.37
+    scoreValue: 8
+    primaryColor: {r: 0.9372549, g: 0.26666668, b: 0.26666668, a: 1}
+    accentColor: {r: 0.99215686, g: 0.8784314, b: 0.2784314, a: 1}
+    decoration: 5
+    funFact: Strawberries are the only fruit that wear their seeds on the outside!
+    customSprite: {fileID: 0}
+  - tierIndex: 3
+    displayName: Tangerine
+    radius: 0.45
+    scoreValue: 16
+    primaryColor: {r: 0.9764706, g: 0.4509804, b: 0.08627451, a: 1}
+    accentColor: {r: 0.99215686, g: 0.7294118, b: 0.45490196, a: 1}
+    decoration: 4
+    funFact: Tangerines are rich in Vitamin C, keeping your immune system strong!
+    customSprite: {fileID: 0}
+  - tierIndex: 4
+    displayName: Lemon
+    radius: 0.54
+    scoreValue: 32
+    primaryColor: {r: 0.98039216, g: 0.8, b: 0.08235294, a: 1}
+    accentColor: {r: 0.99607843, g: 0.9411765, b: 0.5411765, a: 1}
+    decoration: 4
+    funFact: A single lemon tree can produce up to 600 pounds of lemons a year!
+    customSprite: {fileID: 0}
+  - tierIndex: 5
+    displayName: Kiwi
+    radius: 0.63
+    scoreValue: 64
+    primaryColor: {r: 0.5176471, g: 0.8, b: 0.08627451, a: 1}
+    accentColor: {r: 0.21176471, g: 0.3254902, b: 0.078431375, a: 1}
+    decoration: 5
+    funFact: Kiwis actually contain more Vitamin C per gram than oranges!
+    customSprite: {fileID: 0}
+  - tierIndex: 6
+    displayName: Peach
+    radius: 0.72
+    scoreValue: 128
+    primaryColor: {r: 0.9843137, g: 0.57254905, b: 0.23529412, a: 1}
+    accentColor: {r: 0.95686275, g: 0.24705882, b: 0.36862746, a: 1}
+    decoration: 4
+    funFact: Peaches originated in ancient China more than 8,000 years ago!
+    customSprite: {fileID: 0}
+  - tierIndex: 7
+    displayName: Apple
+    radius: 0.81
+    scoreValue: 256
+    primaryColor: {r: 0.8627451, g: 0.14901961, b: 0.14901961, a: 1}
+    accentColor: {r: 0.9882353, g: 0.64705884, b: 0.64705884, a: 1}
+    decoration: 4
+    funFact: "About 25% of an apple's volume is air \u2014 that's why apples float in water!"
+    customSprite: {fileID: 0}
+  - tierIndex: 8
+    displayName: Pineapple
+    radius: 0.92
+    scoreValue: 512
+    primaryColor: {r: 0.91764706, g: 0.7019608, b: 0.03137255, a: 1}
+    accentColor: {r: 0.99215686, g: 0.8784314, b: 0.2784314, a: 1}
+    decoration: 5
+    funFact: One pineapple is actually dozens of small berries fused together!
+    customSprite: {fileID: 0}
+  - tierIndex: 9
+    displayName: Melon
+    radius: 1.04
+    scoreValue: 1024
+    primaryColor: {r: 0.0627451, g: 0.7254902, b: 0.5058824, a: 1}
+    accentColor: {r: 0.654902, g: 0.9529412, b: 0.8156863, a: 1}
+    decoration: 4
+    funFact: "Cantaloupe melons are around 90% water \u2014 super refreshing!"
+    customSprite: {fileID: 0}
+  - tierIndex: 10
+    displayName: Watermelon
+    radius: 1.16
+    scoreValue: 2048
+    primaryColor: {r: 0.08627451, g: 0.6392157, b: 0.2901961, a: 1}
+    accentColor: {r: 0.95686275, g: 0.24705882, b: 0.36862746, a: 1}
+    decoration: 5
+    funFact: "Watermelons are both a fruit and a vegetable \u2014 related to cucumbers!"
+    customSprite: {fileID: 0}

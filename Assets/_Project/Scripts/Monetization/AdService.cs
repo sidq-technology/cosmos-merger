@@ -1,0 +1,257 @@
+using System;
+using CosmosMerge.Core;
+using Unity.Services.LevelPlay;
+using UnityEngine;
+
+namespace CosmosMerge.Monetization
+{
+    /// <summary>
+    /// LevelPlay mediation manager for Rewarded (Shake, Pop, Revive, Theme Unlock)
+    /// and frequency-capped Interstitial ads on Game Over.
+    /// </summary>
+    public class AdService : MonoBehaviour, IAdProvider
+    {
+        [Header("LevelPlay Credentials (Replace before store release)")]
+        [SerializeField] private string appKey = "REPLACE_WITH_LEVELPLAY_APP_KEY";
+        [SerializeField] private string rewardedAdUnitId = "REPLACE_WITH_REWARDED_UNIT_ID";
+        [SerializeField] private string interstitialAdUnitId = "REPLACE_WITH_INTERSTITIAL_UNIT_ID";
+
+        [Header("Frequency Capping")]
+        [SerializeField] private float minSecondsBetweenInterstitials = 180f;
+
+        private LevelPlayRewardedAd _rewardedAd;
+        private LevelPlayInterstitialAd _interstitialAd;
+        private bool _adUnitsCreated;
+        private bool _rewardEarnedInCurrentShow;
+        private float _lastInterstitialTime = -999f;
+
+        private Action<bool> _pendingRewardCallback;
+        private string _activeRewardPlacement;
+
+        public bool IsRewardedReady => _rewardedAd != null && _rewardedAd.IsAdReady();
+
+        private void Awake()
+        {
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private void Start()
+        {
+            MonetizationCoordinator.Instance?.RegisterAdProvider(this);
+
+            LevelPlay.OnInitSuccess += OnInitSuccess;
+            LevelPlay.OnInitFailed += OnInitFailed;
+
+            Debug.Log("[AdService] Initializing LevelPlay SDK...");
+            LevelPlay.Init(appKey);
+
+#if UNITY_EDITOR
+            // In Editor play mode, mock ads work once build target is Android/iOS even if OnInitSuccess is delayed
+            CreateAndLoadAdUnits();
+#endif
+        }
+
+        private void OnDestroy()
+        {
+            LevelPlay.OnInitSuccess -= OnInitSuccess;
+            LevelPlay.OnInitFailed -= OnInitFailed;
+
+            if (_rewardedAd != null)
+            {
+                _rewardedAd.OnAdLoaded -= OnRewardedLoaded;
+                _rewardedAd.OnAdLoadFailed -= OnRewardedLoadFailed;
+                _rewardedAd.OnAdDisplayed -= OnRewardedDisplayed;
+                _rewardedAd.OnAdDisplayFailed -= OnRewardedDisplayFailed;
+                _rewardedAd.OnAdRewarded -= OnRewardedEarned;
+                _rewardedAd.OnAdClosed -= OnRewardedClosed;
+                _rewardedAd.OnAdClicked -= OnRewardedClicked;
+                _rewardedAd.OnAdInfoChanged -= OnRewardedInfoChanged;
+                _rewardedAd.OnAdImpressionDataReady -= OnImpressionDataReady;
+            }
+
+            if (_interstitialAd != null)
+            {
+                _interstitialAd.OnAdLoaded -= OnInterstitialLoaded;
+                _interstitialAd.OnAdLoadFailed -= OnInterstitialLoadFailed;
+                _interstitialAd.OnAdDisplayed -= OnInterstitialDisplayed;
+                _interstitialAd.OnAdDisplayFailed -= OnInterstitialDisplayFailed;
+                _interstitialAd.OnAdClicked -= OnInterstitialClicked;
+                _interstitialAd.OnAdClosed -= OnInterstitialClosed;
+                _interstitialAd.OnAdInfoChanged -= OnInterstitialInfoChanged;
+                _interstitialAd.OnAdImpressionDataReady -= OnImpressionDataReady;
+                _interstitialAd.DestroyAd();
+            }
+        }
+
+        public void ShowRewarded(string placement, Action<bool> onComplete)
+        {
+            if (_rewardedAd == null || !_rewardedAd.IsAdReady())
+            {
+                Debug.LogWarning($"[AdService] Rewarded ad not ready for placement '{placement}'.");
+                LoadRewarded();
+                onComplete?.Invoke(false);
+                return;
+            }
+
+            if (LevelPlayRewardedAd.IsPlacementCapped(placement))
+            {
+                Debug.LogWarning($"[AdService] Rewarded placement '{placement}' is capped.");
+                onComplete?.Invoke(false);
+                return;
+            }
+
+            _pendingRewardCallback = onComplete;
+            _activeRewardPlacement = placement;
+            _rewardEarnedInCurrentShow = false;
+            _rewardedAd.ShowAd(placementName: placement);
+        }
+
+        public void ShowInterstitialIfReady(string placement)
+        {
+            if (SaveService.Instance != null && SaveService.Instance.Data.isVipActive)
+                return;
+
+            if (Time.realtimeSinceStartup - _lastInterstitialTime < minSecondsBetweenInterstitials)
+                return;
+
+            if (_interstitialAd == null || !_interstitialAd.IsAdReady())
+            {
+                LoadInterstitial();
+                return;
+            }
+
+            if (LevelPlayInterstitialAd.IsPlacementCapped(placement))
+                return;
+
+            _interstitialAd.ShowAd(placementName: placement);
+        }
+
+        private void OnInitSuccess(LevelPlayConfiguration config)
+        {
+            Debug.Log("[AdService] LevelPlay SDK initialized successfully.");
+            CreateAndLoadAdUnits();
+        }
+
+        private void OnInitFailed(LevelPlayInitError error)
+        {
+            Debug.LogWarning($"[AdService] LevelPlay initialization failed: {error.ErrorCode} - {error.ErrorMessage}");
+        }
+
+        private void CreateAndLoadAdUnits()
+        {
+            if (_adUnitsCreated) return;
+            _adUnitsCreated = true;
+
+            _rewardedAd = new LevelPlayRewardedAd(rewardedAdUnitId);
+            _rewardedAd.OnAdLoaded += OnRewardedLoaded;
+            _rewardedAd.OnAdLoadFailed += OnRewardedLoadFailed;
+            _rewardedAd.OnAdDisplayed += OnRewardedDisplayed;
+            _rewardedAd.OnAdDisplayFailed += OnRewardedDisplayFailed;
+            _rewardedAd.OnAdRewarded += OnRewardedEarned;
+            _rewardedAd.OnAdClosed += OnRewardedClosed;
+            _rewardedAd.OnAdClicked += OnRewardedClicked;
+            _rewardedAd.OnAdInfoChanged += OnRewardedInfoChanged;
+            _rewardedAd.OnAdImpressionDataReady += OnImpressionDataReady;
+            LoadRewarded();
+
+            _interstitialAd = new LevelPlayInterstitialAd(interstitialAdUnitId);
+            _interstitialAd.OnAdLoaded += OnInterstitialLoaded;
+            _interstitialAd.OnAdLoadFailed += OnInterstitialLoadFailed;
+            _interstitialAd.OnAdDisplayed += OnInterstitialDisplayed;
+            _interstitialAd.OnAdDisplayFailed += OnInterstitialDisplayFailed;
+            _interstitialAd.OnAdClicked += OnInterstitialClicked;
+            _interstitialAd.OnAdClosed += OnInterstitialClosed;
+            _interstitialAd.OnAdInfoChanged += OnInterstitialInfoChanged;
+            _interstitialAd.OnAdImpressionDataReady += OnImpressionDataReady;
+            LoadInterstitial();
+        }
+
+        private void LoadRewarded()
+        {
+            _rewardedAd?.LoadAd();
+        }
+
+        private void LoadInterstitial()
+        {
+            _interstitialAd?.LoadAd();
+        }
+
+        private void OnRewardedLoaded(LevelPlayAdInfo adInfo) => Debug.Log("[AdService] Rewarded ad loaded.");
+
+        private void OnRewardedLoadFailed(LevelPlayAdError error)
+        {
+            Debug.LogWarning($"[AdService] Rewarded load failed: {error.ErrorMessage}");
+            Invoke(nameof(LoadRewarded), 30f);
+        }
+
+        private void OnRewardedDisplayed(LevelPlayAdInfo adInfo) => Debug.Log("[AdService] Rewarded displayed.");
+
+        private void OnRewardedDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error)
+        {
+            Debug.LogWarning($"[AdService] Rewarded display failed: {error.ErrorMessage}");
+            var cb = _pendingRewardCallback;
+            _pendingRewardCallback = null;
+            cb?.Invoke(false);
+            LoadRewarded();
+        }
+
+        private void OnRewardedEarned(LevelPlayAdInfo adInfo, LevelPlayReward reward)
+        {
+            Debug.Log($"[AdService] Reward earned ({_activeRewardPlacement}): {reward.Amount} {reward.Name}");
+            _rewardEarnedInCurrentShow = true;
+            var cb = _pendingRewardCallback;
+            _pendingRewardCallback = null;
+            cb?.Invoke(true);
+        }
+
+        private void OnRewardedClosed(LevelPlayAdInfo adInfo)
+        {
+            if (!_rewardEarnedInCurrentShow && _pendingRewardCallback != null)
+            {
+                var cb = _pendingRewardCallback;
+                _pendingRewardCallback = null;
+                cb.Invoke(false);
+            }
+            LoadRewarded();
+        }
+
+        private void OnRewardedClicked(LevelPlayAdInfo adInfo) { }
+        private void OnRewardedInfoChanged(LevelPlayAdInfo adInfo) { }
+
+        private void OnInterstitialLoaded(LevelPlayAdInfo adInfo) => Debug.Log("[AdService] Interstitial ad loaded.");
+
+        private void OnInterstitialLoadFailed(LevelPlayAdError error)
+        {
+            Debug.LogWarning($"[AdService] Interstitial load failed: {error.ErrorMessage}");
+            Invoke(nameof(LoadInterstitial), 30f);
+        }
+
+        private void OnInterstitialDisplayed(LevelPlayAdInfo adInfo)
+        {
+            _lastInterstitialTime = Time.realtimeSinceStartup;
+        }
+
+        private void OnInterstitialDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error)
+        {
+            Debug.LogWarning($"[AdService] Interstitial display failed: {error.ErrorMessage}");
+            LoadInterstitial();
+        }
+
+        private void OnInterstitialClicked(LevelPlayAdInfo adInfo) { }
+
+        private void OnInterstitialClosed(LevelPlayAdInfo adInfo)
+        {
+            LoadInterstitial();
+        }
+
+        private void OnInterstitialInfoChanged(LevelPlayAdInfo adInfo) { }
+
+        private void OnImpressionDataReady(LevelPlayImpressionData impressionData)
+        {
+            if (impressionData != null)
+            {
+                Debug.Log($"[AdService] ILRD: {impressionData.AdNetwork} / {impressionData.AdFormat} / {impressionData.Revenue}");
+            }
+        }
+    }
+}
