@@ -10,12 +10,16 @@ namespace CosmosMerge.Core
     {
         public int bestScorePlanets;
         public int bestScoreFruits;
-        public int coins;
+        public int coins = 150;
         public string activeThemeId = "planets";
         public List<string> unlockedThemes = new List<string> { "planets" };
         public List<string> discoveredTiers = new List<string>();
         public int shakeCharges = 2;
         public int popCharges = 2;
+        public int highestUnlockedLevel = 1;
+        public List<int> levelStars = new List<int>();
+        public long lastDailyClaimUtcTicks;
+        public bool hapticsEnabled = true;
         public float musicVolume = 0.65f;
         public float sfxVolume = 0.85f;
         public bool isVipActive;
@@ -27,7 +31,7 @@ namespace CosmosMerge.Core
     /// </summary>
     public class SaveService : MonoBehaviour
     {
-        private const string PrefsKey = "CosmosMerge_Progress_v1";
+        private const string PrefsKey = "CosmosMerge_Progress_v2";
 
         public static SaveService Instance { get; private set; }
         public PlayerProgressData Data { get; private set; }
@@ -142,6 +146,75 @@ namespace CosmosMerge.Core
             if (Data.isVipActive == active) return;
             Data.isVipActive = active;
             SaveLocal(alsoSyncCloud: true);
+        }
+
+        public bool SpendCoins(int amount)
+        {
+            if (Data.isVipActive) return true;
+            if (amount <= 0) return true;
+            if (Data.coins < amount) return false;
+            Data.coins -= amount;
+            SaveLocal(alsoSyncCloud: false);
+            return true;
+        }
+
+        public void AddCoins(int amount, bool syncCloud = false)
+        {
+            if (amount <= 0) return;
+            Data.coins += amount;
+            SaveLocal(alsoSyncCloud: syncCloud);
+        }
+
+        public int GetLevelStars(int levelNumber)
+        {
+            if (Data.levelStars == null) return 0;
+            int idx = levelNumber - 1;
+            if (idx < 0 || idx >= Data.levelStars.Count) return 0;
+            return Data.levelStars[idx];
+        }
+
+        public void RecordLevelWin(int levelNumber, int starsEarned, int coinReward)
+        {
+            starsEarned = Mathf.Clamp(starsEarned, 1, 3);
+            if (Data.levelStars == null) Data.levelStars = new List<int>();
+            int idx = levelNumber - 1;
+            while (Data.levelStars.Count <= idx) Data.levelStars.Add(0);
+            if (starsEarned > Data.levelStars[idx])
+                Data.levelStars[idx] = starsEarned;
+
+            if (levelNumber >= Data.highestUnlockedLevel && levelNumber < 20)
+                Data.highestUnlockedLevel = levelNumber + 1;
+
+            // Unlock World 2 (Fruits) once Level 5 is completed
+            if (levelNumber >= 5)
+                UnlockTheme("fruits");
+
+            Data.coins += Mathf.Max(0, coinReward);
+            SaveLocal(alsoSyncCloud: true);
+        }
+
+        public bool CanClaimDailyBonus()
+        {
+            long nowTicks = DateTime.UtcNow.Ticks;
+            if (Data.lastDailyClaimUtcTicks <= 0) return true;
+            var elapsed = TimeSpan.FromTicks(nowTicks - Data.lastDailyClaimUtcTicks);
+            return elapsed.TotalHours >= 20.0;
+        }
+
+        public int ClaimDailyBonus()
+        {
+            if (!CanClaimDailyBonus()) return 0;
+            Data.lastDailyClaimUtcTicks = DateTime.UtcNow.Ticks;
+            const int bonus = 100;
+            Data.coins += bonus;
+            SaveLocal(alsoSyncCloud: true);
+            return bonus;
+        }
+
+        public void SetHapticsEnabled(bool enabled)
+        {
+            Data.hapticsEnabled = enabled;
+            SaveLocal(alsoSyncCloud: false);
         }
 
         private async Task SyncFromCloudIfEnabledAsync()

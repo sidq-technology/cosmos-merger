@@ -11,6 +11,8 @@ namespace CosmosMerge.Gameplay
     {
         private ParticleSystem _burstSystem;
         private ParticleSystem _ambientMotes;
+        private Sprite _starburstSprite;
+        private Sprite _ringSprite;
         private Vector3 _camBasePos;
         private bool _hasCamBasePos;
         private Coroutine _shakeRoutine;
@@ -19,19 +21,72 @@ namespace CosmosMerge.Gameplay
         {
             EnsureBurstSystem();
             EnsureAmbientMotes();
+            _starburstSprite = Resources.Load<Sprite>("Cosmic/StarburstVfx");
+            _ringSprite = SpriteFactory.GetGlowingRingSprite(Palette.AccentGold);
         }
 
-        public void PlayBurst(Vector3 worldPos, Color color, int count = 12)
+        public void PlayBurst(Vector3 worldPos, Color color, int count = 12, float impactScale = 1f)
         {
             EnsureBurstSystem();
-            if (_burstSystem == null) return;
+            if (_burstSystem != null)
+            {
+                _burstSystem.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
+                var main = _burstSystem.main;
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    color,
+                    Color.Lerp(color, Palette.AccentGold, 0.55f));
+                _burstSystem.Emit(Mathf.Clamp(count, 6, 42));
+            }
 
-            _burstSystem.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
-            var main = _burstSystem.main;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                color,
-                Color.Lerp(color, Palette.AccentGold, 0.45f));
-            _burstSystem.Emit(Mathf.Clamp(count, 6, 40));
+            if (impactScale >= 0.9f)
+                StartCoroutine(PlayStarburstFlashRoutine(worldPos, color, impactScale));
+        }
+
+        private IEnumerator PlayStarburstFlashRoutine(Vector3 worldPos, Color tint, float scale)
+        {
+            if (_starburstSprite == null) _starburstSprite = Resources.Load<Sprite>("Cosmic/StarburstVfx");
+            if (_ringSprite == null) _ringSprite = SpriteFactory.GetGlowingRingSprite(Palette.AccentGold);
+
+            var flashGo = new GameObject("VFX_StarburstFlash");
+            flashGo.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
+            var sr = flashGo.AddComponent<SpriteRenderer>();
+            sr.sprite = _starburstSprite != null ? _starburstSprite : _ringSprite;
+            sr.color = Color.Lerp(Color.white, tint, 0.35f);
+            sr.sortingOrder = 45;
+
+            var ringGo = new GameObject("VFX_ShockwaveRing");
+            ringGo.transform.position = flashGo.transform.position;
+            var ringSr = ringGo.AddComponent<SpriteRenderer>();
+            ringSr.sprite = _ringSprite;
+            ringSr.color = Color.Lerp(Palette.NeonCyan, tint, 0.5f);
+            ringSr.sortingOrder = 44;
+
+            float duration = 0.32f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float ease = 1f - (1f - t) * (1f - t);
+
+                float s = Mathf.Lerp(0.35f, 1.55f * scale, ease);
+                flashGo.transform.localScale = new Vector3(s, s, 1f);
+                flashGo.transform.Rotate(0f, 0f, 75f * Time.deltaTime);
+                Color fc = sr.color;
+                fc.a = Mathf.Clamp01(1f - t * 1.15f);
+                sr.color = fc;
+
+                float rs = Mathf.Lerp(0.25f, 2.0f * scale, ease);
+                ringGo.transform.localScale = new Vector3(rs, rs, 1f);
+                Color rc = ringSr.color;
+                rc.a = Mathf.Clamp01((1f - t) * 0.85f);
+                ringSr.color = rc;
+
+                yield return null;
+            }
+
+            Destroy(flashGo);
+            Destroy(ringGo);
         }
 
         public void ShakeCamera(float amplitude, float duration)

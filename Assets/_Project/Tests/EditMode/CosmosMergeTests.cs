@@ -69,7 +69,32 @@ namespace CosmosMerge.Tests
             Assert.IsFalse(data.isVipActive);
             Assert.Greater(data.shakeCharges, 0);
             Assert.Greater(data.popCharges, 0);
+            Assert.GreaterOrEqual(data.coins, 150);
+            Assert.AreEqual(1, data.highestUnlockedLevel);
+            Assert.IsTrue(data.hapticsEnabled);
             Assert.AreEqual("vip_monthly_pass", SubscriptionService.VipMonthlyProductId);
+        }
+
+        [Test]
+        public void CampaignLevels_HaveTwentyValidLevelsAcrossTwoWorlds()
+        {
+            var levels = LevelConfig.BuildDefaultCampaignLevels();
+            Assert.AreEqual(20, levels.Count);
+
+            for (int i = 0; i < levels.Count; i++)
+            {
+                var lvl = levels[i];
+                Assert.AreEqual(i + 1, lvl.levelNumber);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(lvl.levelTitle));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(lvl.objectiveSummary));
+                Assert.Greater(lvl.coinReward, 0);
+                Assert.GreaterOrEqual(lvl.targetTierIndex, 0);
+                Assert.LessOrEqual(lvl.targetTierIndex, 10);
+                if (i < 10)
+                    Assert.AreEqual("planets", lvl.themeId);
+                else
+                    Assert.AreEqual("fruits", lvl.themeId);
+            }
         }
     }
 }

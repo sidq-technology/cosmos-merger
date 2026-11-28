@@ -23,6 +23,27 @@ namespace CosmosMerge.Gameplay
         private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
 
         public bool HasPendingItem => _pendingItem != null;
+        public int PendingTierIndex => _pendingItem != null ? _pendingItem.TierIndex : -1;
+
+        public bool UpgradePendingOrb()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || _pendingItem == null || gm.ActiveTheme == null) return false;
+            int nextTier = _pendingItem.TierIndex + 1;
+            if (nextTier > Mathf.Min(5, gm.ActiveTheme.MaxTierIndex)) return false;
+
+            Vector3 pos = _pendingItem.transform.position;
+            PrepareNextItem(nextTier);
+            if (_pendingItem != null)
+            {
+                _pendingItem.transform.position = new Vector3(
+                    ClampAimX(pos.x, _pendingItem.TierData.radius, gm.jarHalfWidth),
+                    gm.dropSpawnY,
+                    0f);
+                _pendingItem.PlayMergePop();
+            }
+            return true;
+        }
 
         private void Awake()
         {
@@ -55,7 +76,10 @@ namespace CosmosMerge.Gameplay
 
             if (_pendingItem == null && Time.time >= _nextAllowedDropTime)
             {
-                PrepareNextItem(gm.PopAndRollNextTier());
+                if (gm.CanSpawnAnotherDrop())
+                    PrepareNextItem(gm.PopAndRollNextTier());
+                else if (aimLine != null)
+                    aimLine.enabled = false;
             }
 
             if (_pendingItem == null)
@@ -151,6 +175,7 @@ namespace CosmosMerge.Gameplay
             _nextAllowedDropTime = Time.time + dropCooldown;
             if (aimLine != null) aimLine.enabled = false;
             AudioManager.Instance?.PlayDrop();
+            GameManager.Instance?.NotifyItemDropped();
         }
 
         private void UpdateAimVisuals(GameManager gm)

@@ -12,12 +12,13 @@ namespace CosmosMerge.Core
         Title,
         Playing,
         Paused,
-        Ended
+        Ended,
+        LevelComplete
     }
 
     /// <summary>
     /// Single run-state owner for CosmosMerge. Coordinates theme selection,
-    /// score progression, discovery events, and run lifecycle.
+    /// 20-level campaign progression, endless sandbox, queue, and run lifecycle.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -41,25 +42,44 @@ namespace CosmosMerge.Core
 
         private readonly List<MergeItem> _activeItems = new List<MergeItem>();
         private readonly HashSet<int> _sessionDiscovered = new HashSet<int>();
+        private readonly List<int> _upcomingQueue = new List<int>();
+        private readonly List<LevelConfig> _campaignLevels = new List<LevelConfig>();
 
         public GameState State { get; private set; } = GameState.Title;
+        public GameMode Mode { get; private set; } = GameMode.AdventureLevel;
+        public LevelConfig ActiveLevel { get; private set; }
         public ThemeConfig ActiveTheme { get; private set; }
         public int Score { get; private set; }
         public int BestScore { get; private set; }
-        public int NextTierIndex { get; private set; }
+        public int NextTierIndex => _upcomingQueue.Count > 0 ? _upcomingQueue[0] : 0;
+        public int CurrentHeldTierIndex { get; private set; }
         public int ComboCount { get; private set; }
         public bool HasUsedReviveThisRun { get; private set; }
+        public int DropsUsed { get; private set; }
+        public int LevelTargetsReached { get; private set; }
+        public int LastEarnedStars { get; private set; }
+        public float BaseJarHalfWidth { get; private set; } = 2.35f;
+
+        public int DropsRemaining => (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0)
+            ? Mathf.Max(0, ActiveLevel.maxDrops - DropsUsed)
+            : -1;
 
         public IReadOnlyList<ThemeConfig> AvailableThemes => availableThemes;
         public IReadOnlyList<MergeItem> ActiveItems => _activeItems;
+        public IReadOnlyList<LevelConfig> CampaignLevels => _campaignLevels;
+        public IReadOnlyList<int> UpcomingQueue => _upcomingQueue;
 
         public event Action<GameState> OnStateChanged;
         public event Action<int, int, bool> OnScoreChanged; // score, best, isNewBest
         public event Action<int> OnNextTierChanged;
+        public event Action OnQueueChanged;
         public event Action<MergeTierData, bool> OnTierDiscovered; // tier, isFirstEver
         public event Action<ThemeConfig> OnThemeChanged;
+        public event Action OnLevelProgressChanged;
 
         private float _lastMergeTime = -10f;
+        private float _lastDropTime = -10f;
+        private bool _waitingOutOfMovesCheck;
         private PhysicsMaterial2D _orbPhysicsMaterial;
 
         private void Awake()
@@ -70,6 +90,10 @@ namespace CosmosMerge.Core
                 return;
             }
             Instance = this;
+            BaseJarHalfWidth = jarHalfWidth;
+
+            _campaignLevels.Clear();
+            _campaignLevels.AddRange(LevelConfig.BuildDefaultCampaignLevels());
 
             _orbPhysicsMaterial = new PhysicsMaterial2D("OrbPhysicsMat")
             {
@@ -84,6 +108,23 @@ namespace CosmosMerge.Core
             string savedId = SaveService.Instance != null ? SaveService.Instance.Data.activeThemeId : "planets";
             SelectTheme(savedId);
             SetState(GameState.Title);
+        }
+
+        private void Update()
+        {
+            if (State != GameState.Playing || !_waitingOutOfMovesCheck) return;
+            if (Mode != GameMode.AdventureLevel || ActiveLevel == null || ActiveLevel.maxDrops <= 0)
+            {
+                _waitingOutOfMovesCheck = false;
+                return;
+            }
+
+            if (Time.time - Mathf.Max(_lastDropTime, _lastMergeTime) > 2.2f)
+            {
+                _waitingOutOfMovesCheck = false;
+                if (LevelTargetsReached < ActiveLevel.targetCount)
+                    TriggerGameOver();
+            }
         }
 
         public void ConfigureReferences(
@@ -126,10 +167,53 @@ namespace CosmosMerge.Core
 
         public void StartRun()
         {
+            if (Mode == GameMode.AdventureLevel)
+            {
+                int lvl = ActiveLevel != null
+                    ? ActiveLevel.levelNumber
+                    : (SaveService.Instance != null ? SaveService.Instance.Data.highestUnlockedLevel : 1);
+                StartLevel(lvl);
+            }
+            else
+            {
+                StartEndless(ActiveTheme != null ? ActiveTheme.themeId : "planets");
+            }
+        }
+
+        public void StartEndless(string themeId = null)
+        {
+            Mode = GameMode.Endless;
+            ActiveLevel = null;
+            if (!string.IsNullOrEmpty(themeId))
+                SelectTheme(themeId);
+            ApplyJarScale(1f, 0.16f);
+            BeginRunInternal();
+        }
+
+        public void StartLevel(int levelNumber)
+        {
+            if (_campaignLevels.Count == 0)
+                _campaignLevels.AddRange(LevelConfig.BuildDefaultCampaignLevels());
+
+            int idx = Mathf.Clamp(levelNumber - 1, 0, _campaignLevels.Count - 1);
+            ActiveLevel = _campaignLevels[idx];
+            Mode = GameMode.AdventureLevel;
+            SelectTheme(ActiveLevel.themeId);
+            ApplyJarScale(ActiveLevel.jarWidthScale, ActiveLevel.orbBounciness);
+            BeginRunInternal();
+            SpawnLevelStartingOrbs(ActiveLevel);
+        }
+
+        private void BeginRunInternal()
+        {
             ClearAllItems();
             _sessionDiscovered.Clear();
             Score = 0;
             ComboCount = 0;
+            DropsUsed = 0;
+            LevelTargetsReached = 0;
+            LastEarnedStars = 0;
+            _waitingOutOfMovesCheck = false;
             HasUsedReviveThisRun = false;
             Time.timeScale = 1f;
 
@@ -137,9 +221,10 @@ namespace CosmosMerge.Core
                 ? SaveService.Instance.GetBestScore(ActiveTheme.themeId)
                 : 0;
 
-            RollNextTier();
+            EnsureQueueFilled();
             SetState(GameState.Playing);
             OnScoreChanged?.Invoke(Score, BestScore, false);
+            OnLevelProgressChanged?.Invoke();
 
             if (dropController != null)
                 dropController.PrepareNextItem(PopAndRollNextTier());
@@ -147,6 +232,65 @@ namespace CosmosMerge.Core
                 dangerLineDetector.ResetTimer();
 
             AudioManager.Instance?.PlayUiClick();
+        }
+
+        private void SpawnLevelStartingOrbs(LevelConfig lvl)
+        {
+            if (lvl == null) return;
+            if (lvl.preSpawnTiers != null && lvl.preSpawnTiers.Length > 0)
+            {
+                int count = lvl.preSpawnTiers.Length;
+                for (int i = 0; i < count; i++)
+                {
+                    float frac = count == 1 ? 0f : Mathf.Lerp(-0.62f, 0.62f, i / (float)(count - 1));
+                    float x = frac * (jarHalfWidth - 0.45f);
+                    float y = jarBottomY + 0.55f + (i % 2) * 0.65f;
+                    SpawnItem(lvl.preSpawnTiers[i], new Vector3(x, y, 0f), isDropped: true);
+                }
+            }
+
+            if (lvl.hasFrozenOrb)
+            {
+                var frozen = SpawnItem(2, new Vector3(0f, jarBottomY + 1.0f, 0f), isDropped: true);
+                frozen.SetFrozen(true);
+            }
+        }
+
+        private void ApplyJarScale(float widthScale, float bounciness)
+        {
+            jarHalfWidth = BaseJarHalfWidth * Mathf.Clamp(widthScale, 0.78f, 1.05f);
+            if (_orbPhysicsMaterial != null)
+                _orbPhysicsMaterial.bounciness = bounciness;
+
+            var jar = GameObject.Find("GameplayJar");
+            if (jar == null) return;
+            var left = jar.transform.Find("WallLeft");
+            var right = jar.transform.Find("WallRight");
+            var back = jar.transform.Find("JarBackdrop");
+            var frame = jar.transform.Find("JarNeonFrame");
+            if (left != null) left.position = new Vector3(-(jarHalfWidth + 0.12f), left.position.y, 0f);
+            if (right != null) right.position = new Vector3(jarHalfWidth + 0.12f, right.position.y, 0f);
+            if (back != null) back.localScale = new Vector3(jarHalfWidth * 2f, back.localScale.y, 1f);
+            if (frame != null) frame.localScale = new Vector3((jarHalfWidth * 2f + 0.48f) / 5.12f, 6.42f / 6.40f, 1f);
+        }
+
+        public bool CanSpawnAnotherDrop()
+        {
+            if (Mode != GameMode.AdventureLevel || ActiveLevel == null || ActiveLevel.maxDrops <= 0)
+                return true;
+            return DropsUsed < ActiveLevel.maxDrops;
+        }
+
+        public void NotifyItemDropped()
+        {
+            DropsUsed++;
+            _lastDropTime = Time.time;
+            OnLevelProgressChanged?.Invoke();
+
+            if (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0 && DropsUsed >= ActiveLevel.maxDrops)
+            {
+                _waitingOutOfMovesCheck = true;
+            }
         }
 
         public void PauseRun()
@@ -206,6 +350,14 @@ namespace CosmosMerge.Core
         {
             if (State != GameState.Ended || HasUsedReviveThisRun) return false;
             HasUsedReviveThisRun = true;
+            _waitingOutOfMovesCheck = false;
+
+            if (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0 && DropsUsed >= ActiveLevel.maxDrops)
+            {
+                // Grant +5 extra drops when revived on a move-limited level
+                DropsUsed = Mathf.Max(0, ActiveLevel.maxDrops - 5);
+                OnLevelProgressChanged?.Invoke();
+            }
 
             // Clear upper 35% of the jar so the player gets breathing room
             float clearAboveY = Mathf.Lerp(jarBottomY, dangerLineY, 0.45f);
@@ -219,7 +371,8 @@ namespace CosmosMerge.Core
                 }
                 if (item.transform.position.y >= clearAboveY)
                 {
-                    vfxController?.PlayBurst(item.transform.position, item.TierData.primaryColor, 10);
+                    item.SetFrozen(false);
+                    vfxController?.PlayBurst(item.transform.position, item.TierData.primaryColor, 10, 0.9f);
                     RemoveItem(item);
                     Destroy(item.gameObject);
                 }
@@ -227,7 +380,7 @@ namespace CosmosMerge.Core
 
             dangerLineDetector?.ResetTimer();
             SetState(GameState.Playing);
-            if (dropController != null && !dropController.HasPendingItem)
+            if (dropController != null && !dropController.HasPendingItem && CanSpawnAnotherDrop())
                 dropController.PrepareNextItem(PopAndRollNextTier());
             AudioManager.Instance?.PlayDiscoverySting();
             return true;
@@ -273,11 +426,23 @@ namespace CosmosMerge.Core
 
                 var tierData = ActiveTheme.GetTier(nextTierIndex);
                 AddScore(tierData.scoreValue * (ComboCount > 2 ? 2 : 1));
-                vfxController?.PlayBurst(midPoint, tierData.primaryColor, 10 + nextTierIndex * 2);
-                if (nextTierIndex >= 6)
+                float vfxScale = 0.85f + nextTierIndex * 0.11f;
+                vfxController?.PlayBurst(midPoint, tierData.primaryColor, 12 + nextTierIndex * 2, vfxScale);
+                if (nextTierIndex >= 5)
                     vfxController?.ShakeCamera(0.08f, 0.14f);
 
-                AudioManager.Instance?.PlayMergePop(nextTierIndex);
+                AudioManager.Instance?.PlayMergePop(nextTierIndex, ComboCount);
+
+                // Thaw any nearby frozen cryo orb within blast radius
+                for (int i = 0; i < _activeItems.Count; i++)
+                {
+                    var item = _activeItems[i];
+                    if (item != null && item.IsFrozen && Vector3.Distance(item.transform.position, midPoint) < 2.25f)
+                    {
+                        item.SetFrozen(false);
+                        vfxController?.PlayBurst(item.transform.position, Palette.IceBlue, 12, 0.85f);
+                    }
+                }
 
                 // EdTech Discovery Toast when first reached in session or lifetime
                 if (_sessionDiscovered.Add(nextTierIndex))
@@ -288,16 +453,61 @@ namespace CosmosMerge.Core
                     if (firstEver)
                         AudioManager.Instance?.PlayDiscoverySting();
                 }
+
+                // Check Adventure Level Goal completion
+                if (Mode == GameMode.AdventureLevel && ActiveLevel != null && nextTierIndex == ActiveLevel.targetTierIndex)
+                {
+                    LevelTargetsReached++;
+                    OnLevelProgressChanged?.Invoke();
+                    if (LevelTargetsReached >= ActiveLevel.targetCount)
+                        CompleteActiveLevel();
+                }
             }
             else
             {
                 // Max tier + max tier vanishes with mega bonus!
                 var maxTier = ActiveTheme.GetTier(currentTier);
                 AddScore(maxTier.scoreValue * 2);
-                vfxController?.PlayBurst(midPoint, Palette.AccentGold, 30);
-                vfxController?.ShakeCamera(0.14f, 0.25f);
+                vfxController?.PlayBurst(midPoint, Palette.AccentGold, 32, 1.85f);
+                vfxController?.ShakeCamera(0.16f, 0.28f);
                 AudioManager.Instance?.PlayDiscoverySting();
+
+                if (Mode == GameMode.AdventureLevel && ActiveLevel != null && currentTier == ActiveLevel.targetTierIndex)
+                {
+                    LevelTargetsReached++;
+                    OnLevelProgressChanged?.Invoke();
+                    if (LevelTargetsReached >= ActiveLevel.targetCount)
+                        CompleteActiveLevel();
+                }
             }
+        }
+
+        private void CompleteActiveLevel()
+        {
+            if (State != GameState.Playing || ActiveLevel == null) return;
+            _waitingOutOfMovesCheck = false;
+
+            int stars = 3;
+            if (ActiveLevel.maxDrops > 0)
+            {
+                float usedRatio = (float)DropsUsed / ActiveLevel.maxDrops;
+                stars = usedRatio <= 0.72f ? 3 : (usedRatio <= 0.90f ? 2 : 1);
+            }
+            else if (HasUsedReviveThisRun)
+            {
+                stars = 2;
+            }
+            LastEarnedStars = stars;
+
+            if (SaveService.Instance != null)
+            {
+                SaveService.Instance.Data.gamesPlayed++;
+                SaveService.Instance.TrySetBestScore(ActiveTheme.themeId, Score);
+                SaveService.Instance.RecordLevelWin(ActiveLevel.levelNumber, stars, ActiveLevel.coinReward);
+            }
+
+            SetState(GameState.LevelComplete);
+            AudioManager.Instance?.PlayLevelWin();
         }
 
         public void AddScore(int delta)
@@ -316,8 +526,13 @@ namespace CosmosMerge.Core
 
         public int PopAndRollNextTier()
         {
-            int chosen = NextTierIndex;
-            RollNextTier();
+            EnsureQueueFilled();
+            int chosen = _upcomingQueue[0];
+            _upcomingQueue.RemoveAt(0);
+            CurrentHeldTierIndex = chosen;
+            EnsureQueueFilled();
+            OnNextTierChanged?.Invoke(NextTierIndex);
+            OnQueueChanged?.Invoke();
             return chosen;
         }
 
@@ -326,12 +541,20 @@ namespace CosmosMerge.Core
             _activeItems.Remove(item);
         }
 
+        private void EnsureQueueFilled()
+        {
+            int maxDrop = Mathf.Min(3, ActiveTheme != null ? ActiveTheme.MaxTierIndex : 3);
+            while (_upcomingQueue.Count < 3)
+            {
+                _upcomingQueue.Add(UnityEngine.Random.Range(0, maxDrop + 1));
+            }
+        }
+
         private void RollNextTier()
         {
-            // Only spawn tiers 0..3 so larger tiers must be earned via merging
-            int maxDrop = Mathf.Min(3, ActiveTheme != null ? ActiveTheme.MaxTierIndex : 3);
-            NextTierIndex = UnityEngine.Random.Range(0, maxDrop + 1);
+            EnsureQueueFilled();
             OnNextTierChanged?.Invoke(NextTierIndex);
+            OnQueueChanged?.Invoke();
         }
 
         private void SetState(GameState newState)
@@ -386,17 +609,17 @@ namespace CosmosMerge.Core
             theme.trimColor = Palette.JarTrim;
             theme.tiers = new List<MergeTierData>
             {
-                Tier(0, "Asteroid", 0.23f, 2, "#8D99AE", "#5C677D", DecorationType.Cratered, "Asteroids are rocky leftovers from when our solar system formed 4.6B years ago!"),
-                Tier(1, "Moon", 0.30f, 4, "#CBD5E1", "#94A3B8", DecorationType.Cratered, "The Moon is drifting away from Earth by about 3.8 cm every year!"),
-                Tier(2, "Mercury", 0.37f, 8, "#B0A89F", "#7F776E", DecorationType.Cratered, "Mercury zips around the Sun fastest — a year there is just 88 Earth days!"),
-                Tier(3, "Mars", 0.45f, 16, "#E76F51", "#9E3B24", DecorationType.Cratered, "Mars hosts Olympus Mons, a volcano three times taller than Mount Everest!"),
-                Tier(4, "Venus", 0.54f, 32, "#F4A261", "#E9C46A", DecorationType.None, "Venus spins backward compared to most planets — the Sun rises in the west!"),
-                Tier(5, "Earth", 0.63f, 64, "#3A86FF", "#2EC4B6", DecorationType.None, "Earth is the only known world with liquid oceans on its surface!"),
-                Tier(6, "Neptune", 0.72f, 128, "#4361EE", "#7209B7", DecorationType.None, "Neptune has the fastest winds in the solar system, over 2,000 km/h!"),
-                Tier(7, "Uranus", 0.81f, 256, "#4CC9F0", "#90E0EF", DecorationType.PlanetRing, "Uranus rolls on its side at a 98-degree tilt as it orbits the Sun!"),
-                Tier(8, "Saturn", 0.92f, 512, "#F3C677", "#FDE68A", DecorationType.PlanetRing, "Saturn's sparkling rings are made of billions of ice and rock chunks!"),
-                Tier(9, "Jupiter", 1.04f, 1024, "#E07A5F", "#F2CC8F", DecorationType.None, "Jupiter is so huge that over 1,300 Earths could fit inside it!"),
-                Tier(10, "Sun", 1.16f, 2048, "#FFB703", "#FB8500", DecorationType.SunRays, "The Sun holds 99.86% of all mass in our entire solar system!")
+                Tier(0, "Asteroid", 0.23f, 2, "#8D99AE", "#5C677D", DecorationType.Cratered, "Asteroids are rocky leftovers from when our solar system formed 4.6B years ago!", "Cosmic/planet_0"),
+                Tier(1, "Moon", 0.30f, 4, "#CBD5E1", "#94A3B8", DecorationType.Cratered, "The Moon is drifting away from Earth by about 3.8 cm every year!", "Cosmic/planet_1"),
+                Tier(2, "Mercury", 0.37f, 8, "#B0A89F", "#7F776E", DecorationType.Cratered, "Mercury zips around the Sun fastest — a year there is just 88 Earth days!", "Cosmic/planet_2"),
+                Tier(3, "Mars", 0.45f, 16, "#E76F51", "#9E3B24", DecorationType.Cratered, "Mars hosts Olympus Mons, a volcano three times taller than Mount Everest!", "Cosmic/planet_3"),
+                Tier(4, "Venus", 0.54f, 32, "#F4A261", "#E9C46A", DecorationType.None, "Venus spins backward compared to most planets — the Sun rises in the west!", "Cosmic/planet_4"),
+                Tier(5, "Earth", 0.63f, 64, "#3A86FF", "#2EC4B6", DecorationType.None, "Earth is the only known world with liquid oceans on its surface!", "Cosmic/planet_5"),
+                Tier(6, "Neptune", 0.72f, 128, "#4361EE", "#7209B7", DecorationType.None, "Neptune has the fastest winds in the solar system, over 2,000 km/h!", "Cosmic/planet_6"),
+                Tier(7, "Uranus", 0.81f, 256, "#4CC9F0", "#90E0EF", DecorationType.PlanetRing, "Uranus rolls on its side at a 98-degree tilt as it orbits the Sun!", "Cosmic/planet_7"),
+                Tier(8, "Saturn", 0.92f, 512, "#F3C677", "#FDE68A", DecorationType.PlanetRing, "Saturn's sparkling rings are made of billions of ice and rock chunks!", "Cosmic/planet_8"),
+                Tier(9, "Jupiter", 1.04f, 1024, "#E07A5F", "#F2CC8F", DecorationType.None, "Jupiter is so huge that over 1,300 Earths could fit inside it!", "Cosmic/planet_9"),
+                Tier(10, "Sun", 1.16f, 2048, "#FFB703", "#FB8500", DecorationType.SunRays, "The Sun holds 99.86% of all mass in our entire solar system!", "Cosmic/planet_10")
             };
             return theme;
         }
@@ -413,22 +636,22 @@ namespace CosmosMerge.Core
             theme.trimColor = Palette.Hex("#8B5CF6");
             theme.tiers = new List<MergeTierData>
             {
-                Tier(0, "Blueberry", 0.23f, 2, "#4F46E5", "#818CF8", DecorationType.LeafStem, "Blueberries are tiny brain-boosters packed with antioxidants!"),
-                Tier(1, "Cherry", 0.30f, 4, "#E11D48", "#FB7185", DecorationType.LeafStem, "Sweet cherries belong to the rose family of plants!"),
-                Tier(2, "Strawberry", 0.37f, 8, "#EF4444", "#FDE047", DecorationType.SeedSpecks, "Strawberries are the only fruit that wear their seeds on the outside!"),
-                Tier(3, "Tangerine", 0.45f, 16, "#F97316", "#FDBA74", DecorationType.LeafStem, "Tangerines are rich in Vitamin C, keeping your immune system strong!"),
-                Tier(4, "Lemon", 0.54f, 32, "#FACC15", "#FEF08A", DecorationType.LeafStem, "A single lemon tree can produce up to 600 pounds of lemons a year!"),
-                Tier(5, "Kiwi", 0.63f, 64, "#84CC16", "#365314", DecorationType.SeedSpecks, "Kiwis actually contain more Vitamin C per gram than oranges!"),
-                Tier(6, "Peach", 0.72f, 128, "#FB923C", "#F43F5E", DecorationType.LeafStem, "Peaches originated in ancient China more than 8,000 years ago!"),
-                Tier(7, "Apple", 0.81f, 256, "#DC2626", "#FCA5A5", DecorationType.LeafStem, "About 25% of an apple's volume is air — that's why apples float in water!"),
-                Tier(8, "Pineapple", 0.92f, 512, "#EAB308", "#FDE047", DecorationType.SeedSpecks, "One pineapple is actually dozens of small berries fused together!"),
-                Tier(9, "Melon", 1.04f, 1024, "#10B981", "#A7F3D0", DecorationType.LeafStem, "Cantaloupe melons are around 90% water — super refreshing!"),
-                Tier(10, "Watermelon", 1.16f, 2048, "#16A34A", "#F43F5E", DecorationType.SeedSpecks, "Watermelons are both a fruit and a vegetable — related to cucumbers!")
+                Tier(0, "Blueberry", 0.23f, 2, "#4F46E5", "#818CF8", DecorationType.LeafStem, "Blueberries are tiny brain-boosters packed with antioxidants!", "Cosmic/Fruits/fruit_0"),
+                Tier(1, "Cherry", 0.30f, 4, "#E11D48", "#FB7185", DecorationType.LeafStem, "Sweet cherries belong to the rose family of plants!", "Cosmic/Fruits/fruit_1"),
+                Tier(2, "Strawberry", 0.37f, 8, "#EF4444", "#FDE047", DecorationType.SeedSpecks, "Strawberries are the only fruit that wear their seeds on the outside!", "Cosmic/Fruits/fruit_2"),
+                Tier(3, "Tangerine", 0.45f, 16, "#F97316", "#FDBA74", DecorationType.LeafStem, "Tangerines are rich in Vitamin C, keeping your immune system strong!", "Cosmic/Fruits/fruit_3"),
+                Tier(4, "Lemon", 0.54f, 32, "#FACC15", "#FEF08A", DecorationType.LeafStem, "A single lemon tree can produce up to 600 pounds of lemons a year!", "Cosmic/Fruits/fruit_4"),
+                Tier(5, "Kiwi", 0.63f, 64, "#84CC16", "#365314", DecorationType.SeedSpecks, "Kiwis actually contain more Vitamin C per gram than oranges!", "Cosmic/Fruits/fruit_5"),
+                Tier(6, "Peach", 0.72f, 128, "#FB923C", "#F43F5E", DecorationType.LeafStem, "Peaches originated in ancient China more than 8,000 years ago!", "Cosmic/Fruits/fruit_6"),
+                Tier(7, "Apple", 0.81f, 256, "#DC2626", "#FCA5A5", DecorationType.LeafStem, "About 25% of an apple's volume is air — that's why apples float in water!", "Cosmic/Fruits/fruit_7"),
+                Tier(8, "Pineapple", 0.92f, 512, "#EAB308", "#FDE047", DecorationType.SeedSpecks, "One pineapple is actually dozens of small berries fused together!", "Cosmic/Fruits/fruit_8"),
+                Tier(9, "Melon", 1.04f, 1024, "#10B981", "#A7F3D0", DecorationType.LeafStem, "Cantaloupe melons are around 90% water — super refreshing!", "Cosmic/Fruits/fruit_9"),
+                Tier(10, "Watermelon", 1.16f, 2048, "#16A34A", "#F43F5E", DecorationType.SeedSpecks, "Watermelons are both a fruit and a vegetable — related to cucumbers!", "Cosmic/Fruits/fruit_10")
             };
             return theme;
         }
 
-        private static MergeTierData Tier(int index, string name, float radius, int score, string primaryHex, string accentHex, DecorationType deco, string fact)
+        private static MergeTierData Tier(int index, string name, float radius, int score, string primaryHex, string accentHex, DecorationType deco, string fact, string resourcePath = null)
         {
             return new MergeTierData
             {
@@ -439,7 +662,8 @@ namespace CosmosMerge.Core
                 primaryColor = Palette.Hex(primaryHex),
                 accentColor = Palette.Hex(accentHex),
                 decoration = deco,
-                funFact = fact
+                funFact = fact,
+                customSprite = !string.IsNullOrEmpty(resourcePath) ? Resources.Load<Sprite>(resourcePath) : null
             };
         }
     }

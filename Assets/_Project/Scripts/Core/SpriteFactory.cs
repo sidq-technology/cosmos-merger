@@ -139,8 +139,193 @@ namespace CosmosMerge.Core
             return sprite;
         }
 
+        public static Sprite GetGlowingRingSprite(Color? tint = null)
+        {
+            Color col = tint ?? Palette.NeonCyan;
+            string key = $"glow_ring_{ColorUtility.ToHtmlStringRGBA(col)}";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - half) / half;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float d = Mathf.Abs(r - 0.82f);
+                    float glow = Mathf.Exp(-d * 18f);
+                    float sharp = Mathf.Clamp01((0.055f - d) * 32f);
+                    Color c = Color.Lerp(col, Color.white, sharp * 0.55f);
+                    c.a = Mathf.Clamp01(Mathf.Max(glow * 0.85f, sharp)) * (1f - Mathf.SmoothStep(0.92f, 1.0f, r));
+                    px[y * size + x] = c;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite GetStarSprite()
+        {
+            const string key = "ui_star";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 96;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - half) / (half * 0.88f);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / (half * 0.88f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = Mathf.Atan2(ny, nx) - Mathf.PI * 0.5f;
+                    float spoke = Mathf.Cos(a * 5f);
+                    float starEdge = Mathf.Lerp(0.46f, 0.96f, spoke * 0.5f + 0.5f);
+                    float alpha = Mathf.Clamp01((starEdge - r) * 14f);
+                    if (alpha > 0f)
+                    {
+                        Color c = Color.Lerp(Palette.AccentGold, Palette.WarnAmber, Mathf.Clamp01(r * 0.7f));
+                        c.a = alpha;
+                        px[y * size + x] = c;
+                    }
+                    else px[y * size + x] = Color.clear;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite GetIceOverlaySprite()
+        {
+            const string key = "ice_crystal_overlay";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - half) / (half * 0.94f);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / (half * 0.94f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 1f) { px[y * size + x] = Color.clear; continue; }
+                    float ang = Mathf.Atan2(ny, nx);
+                    float facet = Mathf.Abs(Mathf.Sin(ang * 6f + r * 3f)) * 0.35f;
+                    float rim = Mathf.Pow(r, 2.2f);
+                    Color c = Color.Lerp(Palette.IceBlue, Color.white, rim * 0.5f + facet * 0.4f);
+                    c.a = Mathf.Clamp01((0.28f + rim * 0.55f + facet * 0.2f) * Mathf.Clamp01((1f - r) * 18f));
+                    px[y * size + x] = c;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 120f);
+            Cache[key] = sp;
+            return sp;
+        }
+
+        public static Sprite BuildGlossyFruitSpriteHighRes(MergeTierData tier, int size = 256)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[size * size];
+            float center = (size - 1) * 0.5f;
+            float orbR = size * 0.44f;
+            float ppu = orbR * 2f;
+            Vector3 lightDir = new Vector3(-0.45f, 0.52f, 0.72f).normalized;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    Color outCol = Color.clear;
+
+                    float bodyAlpha = Mathf.Clamp01((orbR - dist) * 0.85f);
+                    if (bodyAlpha > 0f)
+                    {
+                        float nx = dx / orbR;
+                        float ny = dy / orbR;
+                        float nz = Mathf.Sqrt(Mathf.Clamp01(1f - nx * nx - ny * ny));
+                        Vector3 n = new Vector3(nx, ny, nz);
+
+                        float diff = Mathf.Clamp01(Vector3.Dot(n, lightDir));
+                        float fresnel = Mathf.Pow(1f - nz, 2.4f);
+                        float texNoise = Mathf.PerlinNoise(nx * 5f + 2.5f, ny * 5f + 7.1f);
+
+                        Color c = Color.Lerp(tier.primaryColor * 0.42f, tier.primaryColor, 0.35f + 0.65f * diff);
+                        c = Color.Lerp(c, tier.accentColor, texNoise * 0.24f);
+
+                        if (tier.decoration == DecorationType.SeedSpecks)
+                        {
+                            float s = Mathf.Sin(nx * 22f) * Mathf.Cos(ny * 22f);
+                            if (s > 0.76f)
+                                c = Color.Lerp(c, tier.accentColor, 0.78f);
+                        }
+
+                        // Soft glossy top-left specular highlight
+                        float spec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, (lightDir + Vector3.forward).normalized)), 26f);
+                        c = Color.Lerp(c, Color.white, spec * 0.85f);
+                        // Rim bounce glow
+                        c += new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, 0f) * fresnel * 0.35f;
+                        c.a = bodyAlpha;
+                        outCol = c;
+                    }
+
+                    if (tier.decoration == DecorationType.LeafStem)
+                    {
+                        float lx = (dx - orbR * 0.14f) / (orbR * 0.28f);
+                        float ly = (dy - orbR * 0.88f) / (orbR * 0.14f);
+                        float ld = lx * lx + ly * ly;
+                        if (ld < 1f && dy > orbR * 0.74f)
+                        {
+                            Color leaf = Color.Lerp(Palette.SuccessMint, Palette.Hex("#047857"), ld * 0.6f);
+                            leaf.a = Mathf.Clamp01((1f - ld) * 8f);
+                            outCol = AlphaBlend(outCol, leaf);
+                        }
+                    }
+
+                    px[y * size + x] = outCol;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu);
+        }
+
         private static Sprite BuildOrbSprite(MergeTierData tier)
         {
+            if (tier.decoration == DecorationType.LeafStem || tier.decoration == DecorationType.SeedSpecks)
+                return BuildGlossyFruitSpriteHighRes(tier, 256);
+
             const int size = 256;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -156,6 +341,7 @@ namespace CosmosMerge.Core
 
             // PixelsPerUnit maps the main orb diameter precisely to 1.0 world unit so transform scale = 2 * radius
             float ppu = orbRadius * 2f;
+            Vector3 lightDir = new Vector3(-0.46f, 0.52f, 0.72f).normalized;
 
             for (int y = 0; y < size; y++)
             {
@@ -166,7 +352,7 @@ namespace CosmosMerge.Core
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
                     Color outColor = Color.clear;
 
-                    // Optional back ring / rays outside orb
+                    // Back ring / rays outside orb
                     if (tier.decoration == DecorationType.PlanetRing)
                     {
                         float angle = -0.35f;
@@ -176,86 +362,49 @@ namespace CosmosMerge.Core
                         if (ringNorm > 0.72f && ringNorm < 1.0f && ry > 0f)
                         {
                             float ringAlpha = Mathf.Clamp01((1f - Mathf.Abs(ringNorm - 0.86f) / 0.14f) * 2.2f);
-                            outColor = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, ringAlpha * 0.85f);
+                            outColor = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, ringAlpha * 0.88f);
                         }
                     }
                     else if (tier.decoration == DecorationType.SunRays)
                     {
-                        if (dist >= orbRadius - 2f && dist <= orbRadius + 24f)
+                        if (dist >= orbRadius - 2f && dist <= orbRadius + 26f)
                         {
                             float ang = Mathf.Atan2(dy, dx);
                             float wave = 0.5f + 0.5f * Mathf.Sin(ang * 12f);
-                            float falloff = 1f - Mathf.Clamp01((dist - orbRadius) / (12f + 12f * wave));
-                            outColor = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, falloff * 0.7f);
+                            float falloff = 1f - Mathf.Clamp01((dist - orbRadius) / (13f + 13f * wave));
+                            outColor = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, falloff * 0.78f);
                         }
                     }
 
-                    // Main spherical body
-                    float bodyAlpha = Mathf.Clamp01((orbRadius - dist) * 0.75f);
+                    // Main 3D shaded planetary sphere
+                    float bodyAlpha = Mathf.Clamp01((orbRadius - dist) * 0.8f);
                     if (bodyAlpha > 0f)
                     {
                         float nx = dx / orbRadius;
                         float ny = dy / orbRadius;
+                        float nz = Mathf.Sqrt(Mathf.Clamp01(1f - nx * nx - ny * ny));
+                        Vector3 n = new Vector3(nx, ny, nz);
 
-                        // Subtle spherical shading + top-left glossy highlight
-                        float light = Mathf.Clamp01(0.65f + (-nx * 0.35f + ny * 0.45f) * 0.45f);
-                        Color baseCol = Color.Lerp(tier.primaryColor * 0.78f, tier.primaryColor, light);
+                        float diff = Mathf.Clamp01(Vector3.Dot(n, lightDir));
+                        float fresnel = Mathf.Pow(1f - nz, 2.3f);
+                        float swirl = Mathf.PerlinNoise(nx * 4.5f + tier.tierIndex * 1.7f, ny * 6.5f + 3.2f);
 
-                        // Gentle stripe/crater/seed texture
+                        Color baseCol = Color.Lerp(tier.primaryColor * 0.35f, tier.primaryColor, 0.25f + 0.78f * diff);
+                        baseCol = Color.Lerp(baseCol, tier.accentColor, swirl * 0.35f);
+
                         if (tier.decoration == DecorationType.Cratered)
                         {
-                            float c1 = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.32f, 0.28f));
-                            float c2 = Vector2.Distance(new Vector2(nx, ny), new Vector2(0.35f, -0.18f));
-                            if (c1 < 0.18f || c2 < 0.14f)
-                                baseCol = Color.Lerp(baseCol, tier.accentColor, 0.45f);
-                        }
-                        else if (tier.decoration == DecorationType.PlanetRing)
-                        {
-                            float band = Mathf.Sin(ny * 10f) * 0.5f + 0.5f;
-                            baseCol = Color.Lerp(baseCol, tier.accentColor, band * 0.25f);
-                        }
-                        else if (tier.decoration == DecorationType.SeedSpecks)
-                        {
-                            float sx = Mathf.Sin(nx * 18f) * Mathf.Cos(ny * 18f);
-                            if (sx > 0.72f)
-                                baseCol = Color.Lerp(baseCol, tier.accentColor, 0.65f);
+                            float crater = Mathf.PerlinNoise(nx * 7.2f + 11f, ny * 7.2f + 4f);
+                            if (crater < 0.36f)
+                                baseCol = Color.Lerp(baseCol, tier.accentColor * 0.65f, 0.55f);
                         }
 
-                        // Specular shine spot
-                        float shineDist = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.36f, 0.42f));
-                        float shine = Mathf.Clamp01((0.28f - shineDist) / 0.28f);
-                        baseCol = Color.Lerp(baseCol, Palette.UiTextPrimary, shine * shine * 0.55f);
-
-                        // Crisp subtle outline rim
-                        if (dist > orbRadius - 5f)
-                        {
-                            float edgeT = Mathf.Clamp01((dist - (orbRadius - 5f)) / 5f);
-                            baseCol = Color.Lerp(baseCol, tier.primaryColor * 0.55f, edgeT * 0.7f);
-                        }
-
-                        // Cute eyes & tiny smile so kids love every orb
-                        float eyeLeft = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.22f, 0.06f));
-                        float eyeRight = Vector2.Distance(new Vector2(nx, ny), new Vector2(0.22f, 0.06f));
-                        if (eyeLeft < 0.085f || eyeRight < 0.085f)
-                        {
-                            baseCol = Palette.SpaceDeep;
-                            float glintL = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.24f, 0.09f));
-                            float glintR = Vector2.Distance(new Vector2(nx, ny), new Vector2(0.20f, 0.09f));
-                            if (glintL < 0.028f || glintR < 0.028f)
-                                baseCol = Palette.UiTextPrimary;
-                        }
-                        else if (ny < -0.05f && ny > -0.18f && Mathf.Abs(nx) < 0.14f)
-                        {
-                            float smileY = -0.07f - 0.55f * (0.0196f - nx * nx) * 2.5f;
-                            if (Mathf.Abs(ny - smileY) < 0.026f)
-                                baseCol = Palette.SpaceDeep;
-                        }
-
+                        baseCol += new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, 0f) * fresnel * 0.42f;
                         baseCol.a = bodyAlpha;
                         outColor = AlphaBlend(outColor, baseCol);
                     }
 
-                    // Front part of Saturn ring overlaps body
+                    // Front part of ring overlaps body
                     if (tier.decoration == DecorationType.PlanetRing)
                     {
                         float angle = -0.35f;
@@ -265,20 +414,8 @@ namespace CosmosMerge.Core
                         if (ringNorm > 0.72f && ringNorm < 1.0f && ry <= 0f)
                         {
                             float ringAlpha = Mathf.Clamp01((1f - Mathf.Abs(ringNorm - 0.86f) / 0.14f) * 2.2f);
-                            var fgRing = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, ringAlpha * 0.92f);
+                            var fgRing = new Color(tier.accentColor.r, tier.accentColor.g, tier.accentColor.b, ringAlpha * 0.94f);
                             outColor = AlphaBlend(outColor, fgRing);
-                        }
-                    }
-
-                    // Fruit leaf on top
-                    if (tier.decoration == DecorationType.LeafStem)
-                    {
-                        float lx = (dx - 10f) / 28f;
-                        float ly = (dy - (orbRadius - 6f)) / 14f;
-                        if (lx * lx + ly * ly < 1f && dy > orbRadius - 10f)
-                        {
-                            var leaf = new Color(Palette.SuccessMint.r, Palette.SuccessMint.g, Palette.SuccessMint.b, 0.95f);
-                            outColor = AlphaBlend(outColor, leaf);
                         }
                     }
 

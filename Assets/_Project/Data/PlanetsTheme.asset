@@ -28,7 +28,7 @@ MonoBehaviour:
     accentColor: {r: 0.36078432, g: 0.40392157, b: 0.49019608, a: 1}
     decoration: 1
     funFact: Asteroids are rocky leftovers from when our solar system formed 4.6B years ago!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 94b176031009072458f2ddb3a6a27976, type: 3}
   - tierIndex: 1
     displayName: Moon
     radius: 0.3
@@ -37,7 +37,7 @@ MonoBehaviour:
     accentColor: {r: 0.5803922, g: 0.6392157, b: 0.72156864, a: 1}
     decoration: 1
     funFact: The Moon is drifting away from Earth by about 3.8 cm every year!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 298a379fb7e77f44fac6faadda0fce49, type: 3}
   - tierIndex: 2
     displayName: Mercury
     radius: 0.37
@@ -46,7 +46,7 @@ MonoBehaviour:
     accentColor: {r: 0.49803922, g: 0.46666667, b: 0.43137255, a: 1}
     decoration: 1
     funFact: "Mercury zips around the Sun fastest \u2014 a year there is just 88 Earth days!"
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: fd1c1b6c36e12a74c983cb9c47c32c08, type: 3}
   - tierIndex: 3
     displayName: Mars
     radius: 0.45
@@ -55,7 +55,7 @@ MonoBehaviour:
     accentColor: {r: 0.61960787, g: 0.23137255, b: 0.14117648, a: 1}
     decoration: 1
     funFact: Mars hosts Olympus Mons, a volcano three times taller than Mount Everest!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 1540deef2eab6f9408f0d6ebf9fd5887, type: 3}
   - tierIndex: 4
     displayName: Venus
     radius: 0.54
@@ -64,7 +64,7 @@ MonoBehaviour:
     accentColor: {r: 0.9137255, g: 0.76862746, b: 0.41568628, a: 1}
     decoration: 0
     funFact: "Venus spins backward compared to most planets \u2014 the Sun rises in the west!"
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 47cd5c653256b0b4b84c1e11e59b95c6, type: 3}
   - tierIndex: 5
     displayName: Earth
     radius: 0.63
@@ -73,7 +73,7 @@ MonoBehaviour:
     accentColor: {r: 0.18039216, g: 0.76862746, b: 0.7137255, a: 1}
     decoration: 0
     funFact: Earth is the only known world with liquid oceans on its surface!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 1cc8be15b044ea34ba7f99b3c61fefa6, type: 3}
   - tierIndex: 6
     displayName: Neptune
     radius: 0.72
@@ -82,7 +82,7 @@ MonoBehaviour:
     accentColor: {r: 0.44705883, g: 0.03529412, b: 0.7176471, a: 1}
     decoration: 0
     funFact: Neptune has the fastest winds in the solar system, over 2,000 km/h!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 0d7007063c8e8ed4293790b5003ba069, type: 3}
   - tierIndex: 7
     displayName: Uranus
     radius: 0.81
@@ -91,7 +91,7 @@ MonoBehaviour:
     accentColor: {r: 0.5647059, g: 0.8784314, b: 0.9372549, a: 1}
     decoration: 2
     funFact: Uranus rolls on its side at a 98-degree tilt as it orbits the Sun!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 77fa12a675fb26641bfaaf84a0b57ecc, type: 3}
   - tierIndex: 8
     displayName: Saturn
     radius: 0.92
@@ -100,7 +100,7 @@ MonoBehaviour:
     accentColor: {r: 0.99215686, g: 0.9019608, b: 0.5411765, a: 1}
     decoration: 2
     funFact: Saturn's sparkling rings are made of billions of ice and rock chunks!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 1d6a204ff39d190429eee6367983b19f, type: 3}
   - tierIndex: 9
     displayName: Jupiter
     radius: 1.04
@@ -109,7 +109,7 @@ MonoBehaviour:
     accentColor: {r: 0.9490196, g: 0.8, b: 0.56078434, a: 1}
     decoration: 0
     funFact: Jupiter is so huge that over 1,300 Earths could fit inside it!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 7715b9ae74b22af4388abb63fc9e92da, type: 3}
   - tierIndex: 10
     displayName: Sun
     radius: 1.16
@@ -118,4 +118,4 @@ MonoBehaviour:
     accentColor: {r: 0.9843137, g: 0.52156866, b: 0, a: 1}
     decoration: 3
     funFact: The Sun holds 99.86% of all mass in our entire solar system!
-    customSprite: {fileID: 0}
+    customSprite: {fileID: 21300000, guid: 071c4a06274b8354e8869ab3026cdb64, type: 3}
