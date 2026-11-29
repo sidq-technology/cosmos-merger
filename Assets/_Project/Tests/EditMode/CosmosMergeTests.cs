@@ -121,5 +121,38 @@ namespace CosmosMerge.Tests
                     Assert.AreEqual("ocean", lvl.themeId);
             }
         }
+
+        [Test]
+        public void SpriteFactory_GeneratesCrispVectorIconsAndThemeOrbs()
+        {
+            Assert.IsNotNull(SpriteFactory.GetCoinIcon());
+            Assert.IsNotNull(SpriteFactory.GetGiftIcon());
+            Assert.IsNotNull(SpriteFactory.GetCrownIcon());
+            Assert.IsNotNull(SpriteFactory.GetSpeakerIcon());
+            Assert.IsNotNull(SpriteFactory.GetMusicNoteIcon());
+            Assert.IsNotNull(SpriteFactory.GetVibrationIcon());
+            Assert.IsNotNull(SpriteFactory.GetMapIcon());
+            Assert.IsNotNull(SpriteFactory.GetTelescopeIcon());
+            Assert.IsNotNull(SpriteFactory.GetTrophyIcon());
+            Assert.IsNotNull(SpriteFactory.GetPlayArrowIcon());
+            Assert.IsNotNull(SpriteFactory.GetInfinityIcon());
+            Assert.IsNotNull(SpriteFactory.GetHomeIcon());
+            Assert.IsNotNull(SpriteFactory.GetRefreshIcon());
+            Assert.IsNotNull(SpriteFactory.GetLockIcon());
+            Assert.IsNotNull(SpriteFactory.GetClockIcon());
+            Assert.IsNotNull(SpriteFactory.GetSwapIcon());
+            Assert.IsNotNull(SpriteFactory.GetHandPointerIcon());
+            Assert.IsNotNull(SpriteFactory.GetSparkleIcon());
+
+            var fruits = GameManager.CreateFruitsThemeRuntime();
+            var ocean = GameManager.CreateOceanThemeRuntime();
+            for (int i = 0; i <= 10; i++)
+            {
+                Assert.IsNotNull(SpriteFactory.BuildGlossyFruitSpriteHighRes(fruits.GetTier(i), 64));
+                Assert.IsNotNull(SpriteFactory.BuildPbrOceanOrbSpriteHighRes(ocean.GetTier(i), 64));
+            }
+            UnityEngine.Object.DestroyImmediate(fruits);
+            UnityEngine.Object.DestroyImmediate(ocean);
+        }
     }
 }

@@ -66,6 +66,9 @@ namespace CosmosMerge.Core
         public float LevelTimeRemaining { get; private set; }
         public bool HasActiveTimer => Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.timeLimitSeconds > 0.1f;
         public bool EndedByTimeout { get; private set; }
+        public bool IsFeverActive => Time.time < _feverUntilTime;
+        public float FeverTimeRemaining => Mathf.Max(0f, _feverUntilTime - Time.time);
+        public VfxController Vfx => vfxController;
 
         public IReadOnlyList<ThemeConfig> AvailableThemes => availableThemes;
         public IReadOnlyList<MergeItem> ActiveItems => _activeItems;
@@ -81,10 +84,13 @@ namespace CosmosMerge.Core
         public event Action OnLevelProgressChanged;
         public event Action<float> OnTimerChanged;
         public event Action OnFirstDropCompleted;
+        public event Action<bool> OnFeverChanged;
 
         private float _lastMergeTime = -10f;
         private float _lastDropTime = -10f;
         private int _lastTickSecond = -1;
+        private float _feverUntilTime = -10f;
+        private bool _wasFeverActive;
         private bool _waitingOutOfMovesCheck;
         private PhysicsMaterial2D _orbPhysicsMaterial;
 
@@ -119,6 +125,14 @@ namespace CosmosMerge.Core
         private void Update()
         {
             if (State != GameState.Playing) return;
+
+            bool feverNow = IsFeverActive;
+            if (feverNow != _wasFeverActive)
+            {
+                _wasFeverActive = feverNow;
+                SpaceAtmosphereController.Instance?.SetFeverMode(feverNow);
+                OnFeverChanged?.Invoke(feverNow);
+            }
 
             if (HasActiveTimer && LevelTimeRemaining > 0f)
             {
@@ -189,6 +203,7 @@ namespace CosmosMerge.Core
             if (Camera.main != null)
                 Camera.main.backgroundColor = ActiveTheme.backgroundColor;
 
+            SpaceAtmosphereController.Instance?.ApplyThemeMood(ActiveTheme.themeId);
             OnThemeChanged?.Invoke(ActiveTheme);
             OnScoreChanged?.Invoke(Score, BestScore, false);
         }
@@ -244,6 +259,11 @@ namespace CosmosMerge.Core
             _waitingOutOfMovesCheck = false;
             EndedByTimeout = false;
             _lastTickSecond = -1;
+            _feverUntilTime = -10f;
+            _wasFeverActive = false;
+            SpaceAtmosphereController.Instance?.SetFeverMode(false);
+            SpaceAtmosphereController.Instance?.ApplyThemeMood(ActiveTheme != null ? ActiveTheme.themeId : "planets");
+            OnFeverChanged?.Invoke(false);
             LevelTimeRemaining = HasActiveTimer ? ActiveLevel.timeLimitSeconds : 0f;
             HasUsedReviveThisRun = false;
             Time.timeScale = 1f;
@@ -458,11 +478,26 @@ namespace CosmosMerge.Core
             Destroy(a.gameObject);
             Destroy(b.gameObject);
 
-            if (Time.time - _lastMergeTime <= 1.25f)
+            if (Time.time - _lastMergeTime <= 1.55f)
                 ComboCount++;
             else
                 ComboCount = 1;
             _lastMergeTime = Time.time;
+
+            if (ComboCount >= 3)
+            {
+                bool newlyTriggered = !IsFeverActive;
+                _feverUntilTime = Mathf.Max(_feverUntilTime + 1.5f, Time.time + 6.5f);
+                _feverUntilTime = Mathf.Min(_feverUntilTime, Time.time + 8.5f);
+                if (newlyTriggered)
+                {
+                    _wasFeverActive = true;
+                    SpaceAtmosphereController.Instance?.SetFeverMode(true);
+                    OnFeverChanged?.Invoke(true);
+                    AudioManager.Instance?.PlayFeverActivate();
+                    vfxController?.PlayCosmicFeverBanner(midPoint);
+                }
+            }
 
             int nextTierIndex = currentTier + 1;
             if (nextTierIndex <= ActiveTheme.MaxTierIndex)
@@ -475,11 +510,12 @@ namespace CosmosMerge.Core
                     rb.AddForce(Vector2.up * 1.4f, ForceMode2D.Impulse);
 
                 var tierData = ActiveTheme.GetTier(nextTierIndex);
-                int earnedPts = tierData.scoreValue * (ComboCount > 2 ? 2 : 1);
+                int earnedPts = tierData.scoreValue * (ComboCount > 2 ? 2 : 1) * (IsFeverActive ? 2 : 1);
                 AddScore(earnedPts);
                 float vfxScale = 0.85f + nextTierIndex * 0.11f;
                 vfxController?.PlayBurst(midPoint, tierData.primaryColor, 12 + nextTierIndex * 2, vfxScale);
-                vfxController?.PlayFloatingScore(midPoint, earnedPts, ComboCount);
+                vfxController?.PlayFloatingScore(midPoint, earnedPts, ComboCount, IsFeverActive);
+                SpaceAtmosphereController.Instance?.TriggerAuroraPulse(tierData.primaryColor, ComboCount >= 2 ? 0.90f : 0.45f);
                 if (nextTierIndex >= 5)
                     vfxController?.ShakeCamera(0.08f, 0.14f);
 
@@ -596,6 +632,27 @@ namespace CosmosMerge.Core
             return chosen;
         }
 
+        /// <summary>Swaps the currently held orb with the next queued orb when player taps the Queue ring.</summary>
+        public bool TrySwapHeldWithNext()
+        {
+            if (State != GameState.Playing || dropController == null || !dropController.HasPendingItem)
+                return false;
+
+            EnsureQueueFilled();
+            if (_upcomingQueue.Count == 0) return false;
+
+            int oldHeld = CurrentHeldTierIndex;
+            int nextTier = _upcomingQueue[0];
+            _upcomingQueue[0] = oldHeld;
+            CurrentHeldTierIndex = nextTier;
+
+            dropController.ReplacePendingTier(CurrentHeldTierIndex);
+            AudioManager.Instance?.PlaySwap();
+            OnNextTierChanged?.Invoke(NextTierIndex);
+            OnQueueChanged?.Invoke();
+            return true;
+        }
+
         public void RemoveItem(MergeItem item)
         {
             _activeItems.Remove(item);
@@ -628,7 +685,10 @@ namespace CosmosMerge.Core
             for (int i = _activeItems.Count - 1; i >= 0; i--)
             {
                 if (_activeItems[i] != null)
+                {
+                    _activeItems[i].gameObject.SetActive(false);
                     Destroy(_activeItems[i].gameObject);
+                }
             }
             _activeItems.Clear();
 

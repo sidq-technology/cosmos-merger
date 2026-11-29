@@ -1,11 +1,12 @@
+using CosmosMerge.Audio;
 using CosmosMerge.Core;
 using UnityEngine;
 
 namespace CosmosMerge.Gameplay
 {
     /// <summary>
-    /// Tracks settled orbs resting above the danger line and triggers Game Over
-    /// only after the grace period elapses continuously.
+    /// Tracks settled orbs resting above the danger line, triggers pulsing Danger Heartbeat
+    /// visuals & audio warnings, and ends the run only after the continuous grace period elapses.
     /// </summary>
     public class DangerLineDetector : MonoBehaviour
     {
@@ -13,15 +14,24 @@ namespace CosmosMerge.Gameplay
         [SerializeField] private SpriteRenderer lineRenderer;
 
         private float _elapsedDanger;
+        private float _nextHeartbeatAt;
+        private float _baseScaleY = 0.06f;
 
         public float NormalizedDanger => Mathf.Clamp01(_elapsedDanger / dangerGraceSeconds);
 
-        public void SetLineRenderer(SpriteRenderer sr) => lineRenderer = sr;
+        public void SetLineRenderer(SpriteRenderer sr)
+        {
+            lineRenderer = sr;
+            if (sr != null)
+                _baseScaleY = Mathf.Max(0.04f, sr.transform.localScale.y);
+        }
 
         public void ResetTimer()
         {
             _elapsedDanger = 0f;
+            _nextHeartbeatAt = 0f;
             UpdateVisual(0f);
+            SpaceAtmosphereController.Instance?.SetDangerLevel(0f);
         }
 
         private void Update()
@@ -47,17 +57,29 @@ namespace CosmosMerge.Gameplay
             if (anyOver)
             {
                 _elapsedDanger += Time.deltaTime;
-                UpdateVisual(NormalizedDanger);
+                float ratio = NormalizedDanger;
+                UpdateVisual(ratio);
+                SpaceAtmosphereController.Instance?.SetDangerLevel(ratio);
+
+                if (ratio >= 0.40f && Time.unscaledTime >= _nextHeartbeatAt)
+                {
+                    _nextHeartbeatAt = Time.unscaledTime + (ratio > 0.75f ? 0.45f : 0.68f);
+                    AudioManager.Instance?.PlayDangerHeartbeat();
+                }
+
                 if (_elapsedDanger >= dangerGraceSeconds)
                 {
                     _elapsedDanger = 0f;
+                    SpaceAtmosphereController.Instance?.SetDangerLevel(0f);
                     gm.TriggerGameOver();
                 }
             }
             else if (_elapsedDanger > 0f)
             {
                 _elapsedDanger = Mathf.Max(0f, _elapsedDanger - Time.deltaTime * 2f);
-                UpdateVisual(NormalizedDanger);
+                float ratio = NormalizedDanger;
+                UpdateVisual(ratio);
+                SpaceAtmosphereController.Instance?.SetDangerLevel(ratio);
             }
         }
 
@@ -65,8 +87,15 @@ namespace CosmosMerge.Gameplay
         {
             if (lineRenderer == null) return;
             float pulse = dangerRatio > 0.05f ? (0.5f + 0.5f * Mathf.Sin(Time.time * 12f)) : 0f;
-            Color baseCol = new Color(Palette.DangerRed.r, Palette.DangerRed.g, Palette.DangerRed.b, 0.35f + 0.65f * Mathf.Max(dangerRatio, pulse * dangerRatio));
-            lineRenderer.color = baseCol;
+            Color restCol = Color.Lerp(Palette.NeonMagenta, Palette.DangerRed, Mathf.Clamp01(dangerRatio * 1.4f));
+            restCol.a = dangerRatio > 0.05f
+                ? 0.42f + 0.58f * Mathf.Max(dangerRatio, pulse * dangerRatio)
+                : 0.46f + 0.12f * Mathf.Sin(Time.time * 2.5f);
+            lineRenderer.color = restCol;
+
+            var s = lineRenderer.transform.localScale;
+            s.y = _baseScaleY * (1f + dangerRatio * (0.5f + 0.7f * pulse));
+            lineRenderer.transform.localScale = s;
         }
     }
 }

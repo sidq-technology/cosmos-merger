@@ -159,22 +159,24 @@ namespace CosmosMerge.Gameplay
             renderer.material = mat;
         }
 
-        public void PlayFloatingScore(Vector3 worldPos, int points, int combo = 1)
+        public void PlayFloatingScore(Vector3 worldPos, int points, int combo = 1, bool isFever = false)
         {
             if (points <= 0) return;
-            StartCoroutine(FloatingScoreRoutine(worldPos, points, combo));
+            StartCoroutine(FloatingScoreRoutine(worldPos, points, combo, isFever));
         }
 
-        private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int points, int combo)
+        private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int points, int combo, bool isFever)
         {
             var go = new GameObject("VFX_ScorePopup");
             go.transform.position = new Vector3(worldPos.x, worldPos.y + 0.15f, 0f);
             var tmp = go.AddComponent<TextMeshPro>();
-            tmp.text = combo >= 2 ? $"+{points}\nx{combo}!" : $"+{points}";
-            tmp.fontSize = combo >= 2 ? 4.4f : 3.6f;
+            tmp.text = isFever
+                ? $"+{points}\n2x FEVER!"
+                : (combo >= 2 ? $"+{points}\nx{combo}!" : $"+{points}");
+            tmp.fontSize = (combo >= 2 || isFever) ? 4.4f : 3.6f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = combo >= 2 ? Palette.AccentGold : Color.white;
+            tmp.color = isFever ? Palette.FeverPink : (combo >= 2 ? Palette.AccentGold : Color.white);
             tmp.sortingOrder = 55;
 
             Vector3 startPos = go.transform.position;
@@ -191,6 +193,138 @@ namespace CosmosMerge.Gameplay
                 go.transform.localScale = Vector3.one * scale;
                 Color c = tmp.color;
                 c.a = t < 0.65f ? 1f : Mathf.Clamp01(1f - (t - 0.65f) / 0.35f);
+                tmp.color = c;
+                yield return null;
+            }
+            Destroy(go);
+        }
+
+        /// <summary>Glowing tap ripple + sparkle burst anywhere the player taps in world space.</summary>
+        public void PlayTapRipple(Vector3 worldPos, Color tint, float maxScale = 0.78f)
+        {
+            if (!gameObject.activeInHierarchy) return;
+            StartCoroutine(TapRippleRoutine(worldPos, tint, maxScale));
+        }
+
+        private IEnumerator TapRippleRoutine(Vector3 worldPos, Color tint, float maxScale)
+        {
+            if (_ringSprite == null) _ringSprite = SpriteFactory.GetGlowingRingSprite(Palette.NeonCyan);
+            var go = new GameObject("VFX_TapRipple");
+            go.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = _ringSprite;
+            sr.color = Color.Lerp(tint, Color.white, 0.35f);
+            sr.sortingOrder = 38;
+
+            if (_burstSystem != null)
+            {
+                _burstSystem.transform.position = go.transform.position;
+                var m = _burstSystem.main;
+                m.startColor = new ParticleSystem.MinMaxGradient(tint, Color.white);
+                _burstSystem.Emit(4);
+            }
+
+            float duration = 0.30f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float ease = 1f - (1f - t) * (1f - t);
+                float s = Mathf.Lerp(0.14f, maxScale, ease);
+                go.transform.localScale = new Vector3(s, s, 1f);
+                var c = sr.color;
+                c.a = Mathf.Clamp01((1f - t) * 0.82f);
+                sr.color = c;
+                yield return null;
+            }
+            Destroy(go);
+        }
+
+        /// <summary>Emits small crisp collision sparks at orb impact point.</summary>
+        public void PlayImpactSparks(Vector3 worldPos, Color tint)
+        {
+            EnsureBurstSystem();
+            if (_burstSystem == null) return;
+            _burstSystem.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
+            var main = _burstSystem.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(Color.white, tint);
+            _burstSystem.Emit(5);
+        }
+
+        /// <summary>Cinematic flaming meteor streak diving onto target orb before impact explosion.</summary>
+        public void PlayPowerMeteor(Vector3 targetPos, System.Action onImpact)
+        {
+            StartCoroutine(PowerMeteorRoutine(targetPos, onImpact));
+        }
+
+        private IEnumerator PowerMeteorRoutine(Vector3 targetPos, System.Action onImpact)
+        {
+            var meteor = new GameObject("VFX_FlyingMeteor");
+            Vector3 startPos = targetPos + new Vector3(2.8f, 5.4f, 0f);
+            meteor.transform.position = startPos;
+            var sr = meteor.AddComponent<SpriteRenderer>();
+            sr.sprite = Resources.Load<Sprite>("Cosmic/Power_Meteor") ?? SpriteFactory.GetSoftGlowSprite();
+            sr.sortingOrder = 60;
+            meteor.transform.localScale = Vector3.one * 0.95f;
+
+            var trail = meteor.AddComponent<TrailRenderer>();
+            trail.time = 0.18f;
+            trail.startWidth = 0.42f;
+            trail.endWidth = 0.02f;
+            trail.sortingOrder = 59;
+            var sh = Shader.Find("Sprites/Default");
+            if (sh != null) trail.material = new Material(sh);
+            trail.startColor = Palette.FeverGold;
+            trail.endColor = new Color(Palette.WarnAmber.r, Palette.WarnAmber.g, Palette.WarnAmber.b, 0f);
+
+            float dur = 0.24f;
+            float elapsed = 0f;
+            while (elapsed < dur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / dur);
+                float accel = t * t;
+                meteor.transform.position = Vector3.Lerp(startPos, targetPos, accel);
+                meteor.transform.Rotate(0f, 0f, 360f * Time.unscaledDeltaTime);
+                yield return null;
+            }
+
+            onImpact?.Invoke();
+            PlayBurst(targetPos, Palette.WarnAmber, 22, 1.45f);
+            Destroy(meteor);
+        }
+
+        /// <summary>Floating celebratory popup when 2x Cosmic Fever activates.</summary>
+        public void PlayCosmicFeverBanner(Vector3 worldPos)
+        {
+            StartCoroutine(FeverBannerRoutine(worldPos));
+        }
+
+        private IEnumerator FeverBannerRoutine(Vector3 worldPos)
+        {
+            PlayBurst(worldPos, Palette.FeverGold, 28, 1.65f);
+            var go = new GameObject("VFX_FeverBanner");
+            go.transform.position = new Vector3(0f, 0.8f, 0f);
+            var tmp = go.AddComponent<TextMeshPro>();
+            tmp.text = "COSMIC FEVER!\n2X SCORE";
+            tmp.fontSize = 6.2f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Palette.FeverGold;
+            tmp.sortingOrder = 65;
+
+            float dur = 1.05f;
+            float elapsed = 0f;
+            while (elapsed < dur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / dur);
+                float pop = t < 0.25f ? Ease.OutBack(t / 0.25f) : 1f;
+                go.transform.localScale = Vector3.one * Mathf.Lerp(0.55f, 1.12f, pop);
+                go.transform.position = new Vector3(0f, Mathf.Lerp(0.5f, 1.35f, t), 0f);
+                var c = Color.Lerp(Palette.FeverGold, Palette.FeverPink, Mathf.PingPong(t * 3f, 1f));
+                c.a = t < 0.7f ? 1f : Mathf.Clamp01(1f - (t - 0.7f) / 0.3f);
                 tmp.color = c;
                 yield return null;
             }

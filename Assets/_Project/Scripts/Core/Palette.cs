@@ -26,6 +26,12 @@ namespace CosmosMerge.Core
         public static readonly Color NeonMagenta = Hex("#E879F9");
         public static readonly Color SpaceVioletDeep = Hex("#0B081E");
         public static readonly Color IceBlue = Hex("#BAE6FD");
+        public static readonly Color OrchardViolet = Hex("#26143D");
+        public static readonly Color OrchardEmerald = Hex("#10B981");
+        public static readonly Color OceanAbyss = Hex("#041A33");
+        public static readonly Color OceanAqua = Hex("#22D3EE");
+        public static readonly Color FeverGold = Hex("#FDE047");
+        public static readonly Color FeverPink = Hex("#F472B6");
         public static readonly Color ScrimDark = new Color(0.035f, 0.031f, 0.105f, 0.86f);
         public static readonly Color AimLine = new Color(0.973f, 0.980f, 0.988f, 0.35f);
         public static readonly Color SpriteIdentity = new Color(1f, 1f, 1f, 1f);

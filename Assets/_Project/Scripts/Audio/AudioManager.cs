@@ -28,8 +28,14 @@ namespace CosmosMerge.Audio
         private AudioClip _timerTickClip;
         private AudioClip _gameOverClip;
         private AudioClip _ambientClip;
+        private AudioClip _pokeClip;
+        private AudioClip _swapClip;
+        private AudioClip _powerWhooshClip;
+        private AudioClip _feverClip;
+        private AudioClip _heartbeatClip;
 
         private float _lastTapTime = -10f;
+        private static readonly float[] PentatonicSemitones = { 0f, 2f, 4f, 7f, 9f, 12f, 14f, 16f };
 
         public float MusicVolume { get; private set; } = 0.78f;
         public float SfxVolume { get; private set; } = 0.88f;
@@ -234,6 +240,51 @@ namespace CosmosMerge.Audio
             _sfxSource.PlayOneShot(_timerTickClip, SfxVolume * 0.45f);
         }
 
+        /// <summary>Musical pentatonic chime when poking planets, menu bubbles, or settled orbs.</summary>
+        public void PlayPlanetPoke(int noteIndex = 0)
+        {
+            if (_pokeClip == null || SfxVolume <= 0.001f) return;
+            int idx = Mathf.Abs(noteIndex) % PentatonicSemitones.Length;
+            _sfxSource.pitch = Mathf.Pow(2f, PentatonicSemitones[idx] / 12f);
+            _sfxSource.PlayOneShot(_pokeClip, SfxVolume * 0.62f);
+            TriggerHaptic(8, 55);
+        }
+
+        /// <summary>Tactile swap sound when exchanging Held Orb and Next Orb.</summary>
+        public void PlaySwap()
+        {
+            if (_swapClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = Random.Range(0.97f, 1.05f);
+            _sfxSource.PlayOneShot(_swapClip, SfxVolume * 0.72f);
+            TriggerHaptic(10, 75);
+        }
+
+        /// <summary>Whoosh SFX for flying meteors, black hole vortexes, and cosmic upgrades.</summary>
+        public void PlayPowerWhoosh(float pitch = 1f)
+        {
+            if (_powerWhooshClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = pitch;
+            _sfxSource.PlayOneShot(_powerWhooshClip, SfxVolume * 0.78f);
+        }
+
+        /// <summary>Sparkling arpeggio triggered upon entering 2x Cosmic Fever mode.</summary>
+        public void PlayFeverActivate()
+        {
+            if (_feverClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_feverClip, SfxVolume * 0.90f);
+            TriggerHaptic(24, 140);
+        }
+
+        /// <summary>Low warning pulse played while an orb threatens the danger line.</summary>
+        public void PlayDangerHeartbeat()
+        {
+            if (_heartbeatClip == null || SfxVolume <= 0.001f) return;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_heartbeatClip, SfxVolume * 0.55f);
+            TriggerHaptic(14, 100);
+        }
+
         private void ApplyVolumes()
         {
             if (_musicSource != null)
@@ -255,6 +306,11 @@ namespace CosmosMerge.Audio
             _shakeClip = CreateNoiseBurstClip("SFX_Shake", 0.24f, 0.35f);
             _gameOverClip = CreateTriadClip("SFX_GameOver", new[] { 392f, 329.63f, 261.63f }, 0.16f, 0.36f);
             _ambientClip = CreateAmbientBed("BGM_CosmicBed", 16.0f);
+            _pokeClip = CreateCosmicMergeClip("SFX_PokeChime", 0.11f, 659.25f, 783.99f, 0.40f);
+            _swapClip = CreateSweepClip("SFX_Swap", 0.09f, 420f, 840f, 0.38f);
+            _powerWhooshClip = CreateSweepClip("SFX_PowerWhoosh", 0.26f, 240f, 920f, 0.44f);
+            _feverClip = CreateTriadClip("SFX_Fever", new[] { 587.33f, 739.99f, 880f, 1174.66f }, 0.075f, 0.44f);
+            _heartbeatClip = CreateWoodTapClip("SFX_Heartbeat", 0.08f, 130f, 68f, 0.52f);
         }
 
         private static AudioClip CreateWoodTapClip(string name, float duration, float fStart, float fEnd, float gain)

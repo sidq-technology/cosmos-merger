@@ -7,21 +7,22 @@ namespace CosmosMerge.Gameplay
 {
     /// <summary>
     /// Individual physics orb in the jar. Uses Legacy 2D Physics (Rigidbody2D + CircleCollider2D)
-    /// and a strict instance-ID tiebreaker so two colliding orbs never double-merge.
-    /// Supports tactile collision tap audio and cryo-frozen challenge orbs.
+    /// and a separate visual child transform for physics-safe squash-and-stretch, glow halo,
+    /// tactile collision tap audio, cryo-frozen challenge state, and tap-to-poke feedback.
     /// </summary>
-    [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D), typeof(SpriteRenderer))]
+    [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D))]
     public class MergeItem : MonoBehaviour
     {
         private static int _nextUniqueId;
 
         private Rigidbody2D _rb;
         private CircleCollider2D _col;
+        private Transform _visualRoot;
         private SpriteRenderer _sr;
+        private SpriteRenderer _haloSr;
         private SpriteRenderer _iceOverlaySr;
-
-        private bool _isMerging;
-        private float _droppedAtTime = -1f;
+        private Coroutine _visualAnimRoutine;
+        private float _lastSquashTime = -10f;
 
         public int UniqueId { get; private set; }
         public MergeTierData TierData { get; private set; }
@@ -30,15 +31,41 @@ namespace CosmosMerge.Gameplay
         public bool IsFrozen { get; private set; }
         public bool HasSettled => HasBeenDropped && !IsFrozen && (_droppedAtTime >= 0f && Time.time - _droppedAtTime > 1.1f);
 
+        private bool _isMerging;
+        private float _droppedAtTime = -1f;
+
         private void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
             _col = GetComponent<CircleCollider2D>();
-            _sr = GetComponent<SpriteRenderer>();
+            EnsureVisualHierarchy();
+        }
+
+        private void EnsureVisualHierarchy()
+        {
+            if (_visualRoot != null && _sr != null) return;
+
+            var visGo = new GameObject("Visual");
+            visGo.transform.SetParent(transform, false);
+            _visualRoot = visGo.transform;
+            _sr = visGo.AddComponent<SpriteRenderer>();
+
+            var haloGo = new GameObject("TierHalo");
+            haloGo.transform.SetParent(_visualRoot, false);
+            haloGo.transform.localScale = Vector3.one * 1.48f;
+            _haloSr = haloGo.AddComponent<SpriteRenderer>();
+            _haloSr.sprite = SpriteFactory.GetSoftGlowSprite();
+            _haloSr.gameObject.SetActive(false);
+
+            // Disable any legacy SpriteRenderer directly on the root GO
+            if (TryGetComponent<SpriteRenderer>(out var rootSr) && rootSr != _sr)
+                rootSr.enabled = false;
         }
 
         public void Initialize(string themeId, MergeTierData tier, PhysicsMaterial2D physMat, bool isDropped)
         {
+            EnsureVisualHierarchy();
+
             UniqueId = ++_nextUniqueId;
             TierData = tier;
             _isMerging = false;
@@ -49,8 +76,22 @@ namespace CosmosMerge.Gameplay
             _sr.color = Palette.SpriteIdentity;
             _sr.sortingOrder = 10 + tier.tierIndex;
 
+            if (_haloSr != null)
+            {
+                bool showHalo = tier.tierIndex >= 7;
+                _haloSr.gameObject.SetActive(showHalo);
+                if (showHalo)
+                {
+                    Color hc = tier.primaryColor;
+                    hc.a = tier.tierIndex >= 9 ? 0.52f : 0.30f;
+                    _haloSr.color = hc;
+                    _haloSr.sortingOrder = _sr.sortingOrder - 1;
+                }
+            }
+
             float diameter = tier.radius * 2f;
             transform.localScale = new Vector3(diameter, diameter, 1f);
+            _visualRoot.localScale = Vector3.one;
 
             // Collider radius is 0.5 in local sprite space (diameter = 1 unit at scale 1)
             _col.radius = 0.5f;
@@ -68,12 +109,13 @@ namespace CosmosMerge.Gameplay
         public void SetFrozen(bool frozen)
         {
             IsFrozen = frozen;
+            EnsureVisualHierarchy();
             if (frozen)
             {
                 if (_iceOverlaySr == null)
                 {
                     var iceGo = new GameObject("IceOverlay");
-                    iceGo.transform.SetParent(transform, false);
+                    iceGo.transform.SetParent(_visualRoot, false);
                     iceGo.transform.localScale = Vector3.one * 1.08f;
                     _iceOverlaySr = iceGo.AddComponent<SpriteRenderer>();
                     _iceOverlaySr.sprite = SpriteFactory.GetIceOverlaySprite();
@@ -94,6 +136,7 @@ namespace CosmosMerge.Gameplay
             HasBeenDropped = true;
             _droppedAtTime = Time.time;
             SetPhysicsActive(true);
+            PlaySquashStretch(0.90f, 1.12f, 0.16f);
         }
 
         public void SetPhysicsActive(bool active)
@@ -111,20 +154,56 @@ namespace CosmosMerge.Gameplay
 
         public void PlayMergePop()
         {
-            StopAllCoroutines();
-            StartCoroutine(PopScaleRoutine());
+            EnsureVisualHierarchy();
+            StartVisualRoutine(PopScaleRoutine());
+        }
+
+        /// <summary>Cute jelly bounce when the player pokes a settled orb inside the jar.</summary>
+        public void PlayPokeBounce()
+        {
+            if (_isMerging) return;
+            PlaySquashStretch(1.20f, 0.82f, 0.24f);
+            AudioManager.Instance?.PlayPlanetPoke(TierIndex);
+        }
+
+        public void PlaySquashStretch(float sx, float sy, float duration = 0.20f)
+        {
+            EnsureVisualHierarchy();
+            if (!gameObject.activeInHierarchy) return;
+            StartVisualRoutine(SquashRoutine(sx, sy, duration));
+        }
+
+        private void StartVisualRoutine(IEnumerator routine)
+        {
+            if (_visualAnimRoutine != null) StopCoroutine(_visualAnimRoutine);
+            _visualAnimRoutine = StartCoroutine(routine);
         }
 
         private IEnumerator PopScaleRoutine()
         {
-            float diameter = TierData != null ? TierData.radius * 2f : 1f;
-            Vector3 target = new Vector3(diameter, diameter, 1f);
-            Vector3 start = target * 0.45f;
+            Vector3 start = Vector3.one * 0.42f;
             yield return Ease.Tween(0.24f, t =>
             {
-                transform.localScale = Vector3.LerpUnclamped(start, target, t);
+                _visualRoot.localScale = Vector3.LerpUnclamped(start, Vector3.one, t);
             }, Ease.OutBack, unscaled: false);
-            transform.localScale = target;
+            _visualRoot.localScale = Vector3.one;
+            _visualAnimRoutine = null;
+        }
+
+        private IEnumerator SquashRoutine(float sx, float sy, float duration)
+        {
+            Vector3 squashed = new Vector3(sx, sy, 1f);
+            float half = duration * 0.35f;
+            yield return Ease.Tween(half, t =>
+            {
+                _visualRoot.localScale = Vector3.Lerp(Vector3.one, squashed, t);
+            }, Ease.OutCubic, unscaled: true);
+            yield return Ease.Tween(duration - half, t =>
+            {
+                _visualRoot.localScale = Vector3.LerpUnclamped(squashed, Vector3.one, t);
+            }, Ease.OutElastic, unscaled: true);
+            _visualRoot.localScale = Vector3.one;
+            _visualAnimRoutine = null;
         }
 
         private void OnCollisionEnter2D(Collision2D collision)
@@ -146,14 +225,29 @@ namespace CosmosMerge.Gameplay
                     return;
                 }
 
-                // Tactile "tuk-tuk" collision sound when different spheres bump
+                // Tactile "tuk-tuk" + visual squash & sparks on firm bump
                 if (UniqueId < other.UniqueId)
                     AudioManager.Instance?.PlayCollisionTap(impact, TierIndex);
+
+                if (impact > 2.6f && Time.time - _lastSquashTime > 0.25f)
+                {
+                    _lastSquashTime = Time.time;
+                    PlaySquashStretch(1.12f, 0.89f, 0.18f);
+                    if (UniqueId < other.UniqueId && collision.contactCount > 0)
+                        GameManager.Instance?.Vfx?.PlayImpactSparks(collision.GetContact(0).point, TierData != null ? TierData.accentColor : Color.white);
+                }
                 return;
             }
 
-            // Soft "tuk" sound when hitting jar floor or neon walls
+            // Wall or floor bump
             AudioManager.Instance?.PlayCollisionTap(impact * 0.9f, TierIndex);
+            if (impact > 2.8f && Time.time - _lastSquashTime > 0.25f)
+            {
+                _lastSquashTime = Time.time;
+                PlaySquashStretch(1.13f, 0.88f, 0.18f);
+                if (collision.contactCount > 0)
+                    GameManager.Instance?.Vfx?.PlayImpactSparks(collision.GetContact(0).point, Palette.NeonCyan);
+            }
         }
 
         private void OnCollisionStay2D(Collision2D collision)

@@ -17,23 +17,31 @@ public static class ProcessGeneratedSprites
         EnsureFolder("Assets/_Project/Resources");
         EnsureFolder(OutDir);
 
-        // 1. Copy & prepare App Icon + Backdrop + Starburst VFX
+        // 1. Copy & prepare App Icon + Theme Backdrops + Starburst VFX
         ProcessOpaqueJpg("app_icon_1795890338254.jpg", $"{OutDir}/CosmosAppIcon.png", 512, 512, TextureImporterType.Default);
         ProcessOpaqueJpg("space_backdrop_1795890344685.jpg", $"{OutDir}/SpaceBackdrop.png", 720, 1280, TextureImporterType.Sprite, 100f);
+        string fruitsBgSrc = FindLatestArtifact("fruits_backdrop_");
+        if (!string.IsNullOrEmpty(fruitsBgSrc))
+            ProcessOpaquePath(fruitsBgSrc, $"{OutDir}/FruitsBackdrop.png", 720, 1280);
+        string oceanBgSrc = FindLatestArtifact("ocean_backdrop_");
+        if (!string.IsNullOrEmpty(oceanBgSrc))
+            ProcessOpaquePath(oceanBgSrc, $"{OutDir}/OceanBackdrop.png", 720, 1280);
         ProcessStarburstJpg("starburst_vfx_1795890345543.jpg", $"{OutDir}/StarburstVfx.png", 512);
 
-        // 2. Process AI-generated planet JPGs (tiers 0..8) with BFS edge black removal + tight circle crop
-        var planetJpgs = new (int tier, string prefix, bool circularCrop)[]
+        // 2. Process AI-generated planet JPGs (tiers 0..10) with smooth alpha-feathered edge matting
+        var planetJpgs = new (int tier, string prefix, bool circularCrop, bool emissiveGlow)[]
         {
-            (0, "planet_0_asteroid_", true),
-            (1, "planet_1_moon_", true),
-            (2, "planet_2_mercury_", true),
-            (3, "planet_3_mars_", true),
-            (4, "planet_4_venus_", true),
-            (5, "planet_5_earth_", true),
-            (6, "planet_6_neptune_", true),
-            (7, "planet_7_uranus_", false), // keep tilted rings intact
-            (8, "planet_8_saturn_", false)  // keep tilted rings intact
+            (0, "planet_0_asteroid_", true, false),
+            (1, "planet_1_moon_", true, false),
+            (2, "planet_2_mercury_", true, false),
+            (3, "planet_3_mars_", true, false),
+            (4, "planet_4_venus_", true, false),
+            (5, "planet_5_earth_", true, false),
+            (6, "planet_6_neptune_", true, false),
+            (7, "planet_7_uranus_", false, false), // keep tilted rings smooth without dark fringe
+            (8, "planet_8_saturn_", false, false), // keep tilted rings smooth without dark fringe
+            (9, "planet_9_jupiter_", true, false),
+            (10, "planet_10_sun_", false, true)    // keep fiery corona flares smooth
         };
 
         var planetPaths = new string[11];
@@ -43,16 +51,22 @@ public static class ProcessGeneratedSprites
             string dst = $"{OutDir}/planet_{entry.tier}.png";
             if (!string.IsNullOrEmpty(src))
             {
-                ProcessPlanetJpg(src, dst, 512, entry.circularCrop);
+                ProcessPlanetJpg(src, dst, 512, entry.circularCrop, entry.emissiveGlow);
                 planetPaths[entry.tier] = dst;
             }
         }
 
-        // 3. Bake high-detail 512x512 Jupiter (Tier 9) and Blazing Sun (Tier 10)
-        BakeJupiterPng($"{OutDir}/planet_9.png", 512);
-        planetPaths[9] = $"{OutDir}/planet_9.png";
-        BakeSunPng($"{OutDir}/planet_10.png", 512);
-        planetPaths[10] = $"{OutDir}/planet_10.png";
+        // Fallback procedural bake only if AI planet art was not found
+        if (string.IsNullOrEmpty(planetPaths[9]))
+        {
+            BakeJupiterPng($"{OutDir}/planet_9.png", 512);
+            planetPaths[9] = $"{OutDir}/planet_9.png";
+        }
+        if (string.IsNullOrEmpty(planetPaths[10]))
+        {
+            BakeSunPng($"{OutDir}/planet_10.png", 512);
+            planetPaths[10] = $"{OutDir}/planet_10.png";
+        }
 
         // 4. Bake Neon Aurora Jar Frame & 4 Cosmic Power-Up Icons
         BakeNeonJarFrame($"{OutDir}/NeonJarFrame.png", 512, 640);
@@ -69,6 +83,8 @@ public static class ProcessGeneratedSprites
 
         // Configure Sprite importers
         ConfigureSprite($"{OutDir}/SpaceBackdrop.png", 100f);
+        if (File.Exists($"{OutDir}/FruitsBackdrop.png")) ConfigureSprite($"{OutDir}/FruitsBackdrop.png", 100f);
+        if (File.Exists($"{OutDir}/OceanBackdrop.png")) ConfigureSprite($"{OutDir}/OceanBackdrop.png", 100f);
         ConfigureSprite($"{OutDir}/StarburstVfx.png", 256f);
         ConfigureSprite($"{OutDir}/NeonJarFrame.png", 100f, new Vector4(48, 48, 48, 48));
         ConfigureSprite($"{OutDir}/Power_BlackHole.png", 256f);
@@ -157,7 +173,13 @@ public static class ProcessGeneratedSprites
     {
         string full = Path.Combine(ArtifactDir, fileName);
         if (!File.Exists(full)) return;
-        var src = LoadJpgTexture(full);
+        ProcessOpaquePath(full, outPath, w, h);
+    }
+
+    private static void ProcessOpaquePath(string fullPath, string outPath, int w, int h)
+    {
+        if (!File.Exists(fullPath)) return;
+        var src = LoadJpgTexture(fullPath);
         var dst = ResizeBilinear(src, w, h, opaque: true);
         File.WriteAllBytes(outPath, dst.EncodeToPNG());
         UnityEngine.Object.DestroyImmediate(src);
@@ -200,24 +222,61 @@ public static class ProcessGeneratedSprites
         UnityEngine.Object.DestroyImmediate(scaled);
     }
 
-    private static void ProcessPlanetJpg(string fullPath, string outPath, int outSize, bool forceCircularCrop)
+    private static void ProcessPlanetJpg(string fullPath, string outPath, int outSize, bool forceCircularCrop, bool emissiveGlow = false)
     {
         var src = LoadJpgTexture(fullPath);
         int w = src.width;
         int h = src.height;
         Color[] px = src.GetPixels();
 
+        if (emissiveGlow)
+        {
+            // Emissive solar/corona art: preserve fiery interior contrast while feathering outer black halo
+            int minX = w, maxX = -1, minY = h, maxY = -1;
+            float cxCenter = (w - 1) * 0.5f;
+            float cyCenter = (h - 1) * 0.5f;
+            float maxRad = Mathf.Min(w, h) * 0.48f;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    Color c = px[idx];
+                    float lum = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(cxCenter, cyCenter)) / maxRad;
+                    if (dist <= 0.72f)
+                    {
+                        c.a = 1f;
+                    }
+                    else
+                    {
+                        float edgeFade = Mathf.Clamp01((1f - dist) * 3.5f);
+                        float a = Mathf.SmoothStep(0.03f, 0.24f, lum) * edgeFade;
+                        c.a = a;
+                    }
+                    px[idx] = c;
+                    if (c.a > 0.14f)
+                    {
+                        if (x < minX) minX = x; if (x > maxX) maxX = x;
+                        if (y < minY) minY = y; if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            WriteCroppedPlanet(px, w, h, outSize, minX, maxX, minY, maxY, false, outPath, src);
+            return;
+        }
+
         // 1. BFS Flood-fill exterior pure-black background from all 4 edges
         bool[] isBg = new bool[w * h];
         var queue = new Queue<int>(w * 4);
-        const float bgThreshold = 0.16f;
+        float bgThreshold = forceCircularCrop ? 0.15f : 0.095f;
 
         bool IsDarkBgColor(Color c)
         {
             float maxC = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
             float minC = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
             float sat = maxC > 0.001f ? (maxC - minC) / maxC : 0f;
-            return maxC <= bgThreshold && (maxC <= 0.11f || sat <= 0.25f);
+            return maxC <= bgThreshold && (maxC <= 0.075f || sat <= 0.22f);
         }
 
         void TrySeed(int x, int y)
@@ -233,6 +292,27 @@ public static class ProcessGeneratedSprites
 
         for (int x = 0; x < w; x++) { TrySeed(x, 0); TrySeed(x, h - 1); }
         for (int y = 0; y < h; y++) { TrySeed(0, y); TrySeed(w - 1, y); }
+
+        // Seed only deep-black interior ring pockets (away from planet shadow limb)
+        if (!forceCircularCrop)
+        {
+            float cxImg = (w - 1) * 0.5f;
+            float cyImg = (h - 1) * 0.5f;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float radial = Vector2.Distance(new Vector2(x, y), new Vector2(cxImg, cyImg)) / (w * 0.5f);
+                    // Only erase pure-black void outside inner planet disk radius (~0.30 of width)
+                    if (radial > 0.34f)
+                    {
+                        float maxC = Mathf.Max(px[y * w + x].r, Mathf.Max(px[y * w + x].g, px[y * w + x].b));
+                        if (maxC < 0.045f)
+                            TrySeed(x, y);
+                    }
+                }
+            }
+        }
 
         while (queue.Count > 0)
         {
@@ -257,65 +337,72 @@ public static class ProcessGeneratedSprites
             }
         }
 
-        // For ringed planets (Saturn/Uranus), also clear isolated dark pockets inside rings
-        if (!forceCircularCrop)
-        {
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    int idx = y * w + x;
-                    if (!isBg[idx] && IsDarkBgColor(px[idx]))
-                    {
-                        float maxC = Mathf.Max(px[idx].r, Mathf.Max(px[idx].g, px[idx].b));
-                        if (maxC < 0.085f)
-                            isBg[idx] = true;
-                    }
-                }
-            }
-        }
-
-        // 2. Find tight bounding box of non-background pixels & soften edges
-        int minX = w, maxX = -1, minY = h, maxY = -1;
+        // 2. Smooth anti-aliased boundary feathering preserving planet dark crescent limbs intact
+        int minXr = w, maxXr = -1, minYr = h, maxYr = -1;
         for (int y = 0; y < h; y++)
         {
             for (int x = 0; x < w; x++)
             {
                 int idx = y * w + x;
+                Color c = px[idx];
                 if (isBg[idx])
                 {
-                    px[idx] = Color.clear;
+                    // For spherical planets, detect bounding box first from lit side while preserving dark limb inside disc
+                    px[idx] = forceCircularCrop ? c : Color.clear;
                     continue;
                 }
 
-                // Soft anti-aliased fringe for pixels touching dark space
-                Color c = px[idx];
                 float lum = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
                 bool nearBg = (x > 0 && isBg[idx - 1]) || (x + 1 < w && isBg[idx + 1]) ||
                               (y > 0 && isBg[idx - w]) || (y + 1 < h && isBg[idx + w]);
-                if (nearBg)
-                    c.a = Mathf.Clamp01((lum - 0.03f) * 5.0f);
-                else if (lum < 0.14f)
-                    c.a = Mathf.SmoothStep(0.04f, 0.14f, lum);
-                else
-                    c.a = 1f;
 
+                c.a = (!forceCircularCrop && nearBg) ? Mathf.Clamp01((lum - 0.02f) * 4.0f) : 1f;
                 px[idx] = c;
-                if (c.a > 0.15f)
+                if (c.a > 0.18f)
                 {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
+                    if (x < minXr) minXr = x;
+                    if (x > maxXr) maxXr = x;
+                    if (y < minYr) minYr = y;
+                    if (y > maxYr) maxYr = y;
                 }
             }
         }
 
+        // For circular planets with a dark night limb (e.g. Jupiter), reconstruct symmetric circle crop from lit arc & center
+        if (forceCircularCrop && maxXr > minXr && maxYr > minYr)
+        {
+            float cxImg = (w - 1) * 0.5f;
+            float cyImg = (h - 1) * 0.5f;
+            float maxRadFromCenter = Mathf.Max(
+                Mathf.Max(Mathf.Abs(cxImg - minXr), Mathf.Abs(maxXr - cxImg)),
+                Mathf.Max(Mathf.Abs(cyImg - minYr), Mathf.Abs(maxYr - cyImg)));
+            minXr = Mathf.Max(0, Mathf.FloorToInt(cxImg - maxRadFromCenter));
+            maxXr = Mathf.Min(w - 1, Mathf.CeilToInt(cxImg + maxRadFromCenter));
+            minYr = Mathf.Max(0, Mathf.FloorToInt(cyImg - maxRadFromCenter));
+            maxYr = Mathf.Min(h - 1, Mathf.CeilToInt(cyImg + maxRadFromCenter));
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(cxImg, cyImg));
+                    if (d <= maxRadFromCenter * 1.02f)
+                        px[idx].a = 1f;
+                    else
+                        px[idx] = Color.clear;
+                }
+            }
+        }
+
+        WriteCroppedPlanet(px, w, h, outSize, minXr, maxXr, minYr, maxYr, forceCircularCrop, outPath, src);
+    }
+
+    private static void WriteCroppedPlanet(Color[] px, int w, int h, int outSize, int minX, int maxX, int minY, int maxY, bool forceCircularCrop, string outPath, Texture2D src)
+    {
         var rgbaSrc = new Texture2D(w, h, TextureFormat.RGBA32, false);
         rgbaSrc.SetPixels(px);
         rgbaSrc.Apply();
 
-        // Fallback crop if nothing detected
         if (maxX <= minX || maxY <= minY)
         {
             minX = 0; maxX = w - 1; minY = 0; maxY = h - 1;
@@ -346,7 +433,7 @@ public static class ProcessGeneratedSprites
                 if (forceCircularCrop)
                 {
                     float dist = Vector2.Distance(new Vector2(x, y), new Vector2(halfOut, halfOut));
-                    float mask = Mathf.Clamp01((halfOut * 0.99f - dist) * 0.65f);
+                    float mask = Mathf.Clamp01((halfOut * 0.985f - dist) * 0.72f);
                     col.a *= mask;
                 }
 
@@ -525,34 +612,37 @@ public static class ProcessGeneratedSprites
 
         Color cyan = Palette.Hex("#38BDF8");
         Color magenta = Palette.Hex("#E879F9");
-        Color deepGlass = new Color(0.05f, 0.04f, 0.14f, 0.52f);
+        Color deepGlass = new Color(0.05f, 0.04f, 0.14f, 0.36f);
 
         for (int y = 0; y < h; y++)
         {
             float vNorm = y / (float)(h - 1);
             for (int x = 0; x < w; x++)
             {
+                float uNorm = x / (float)(w - 1);
                 float qx = Mathf.Abs(x + 0.5f - halfW) - innerW;
                 float qy = Mathf.Abs(y + 0.5f - halfH) - innerH;
                 float sdf = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) +
                                        Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f))
                             + Mathf.Min(Mathf.Max(qx, qy), 0f) - corner;
 
-                Color neon = Color.Lerp(cyan, magenta, Mathf.SmoothStep(0.15f, 0.85f, vNorm));
-                if (sdf <= -5f)
+                Color neon = Color.Lerp(cyan, magenta, Mathf.SmoothStep(0.12f, 0.88f, vNorm));
+                if (sdf <= -3f)
                 {
-                    // Dark glass interior + subtle inner rim glow
-                    float innerEdge = Mathf.Exp((sdf + 5f) * 0.12f);
-                    Color c = Color.Lerp(deepGlass, neon, innerEdge * 0.35f);
-                    c.a = Mathf.Clamp01(deepGlass.a + innerEdge * 0.32f);
+                    float innerEdge = Mathf.Exp((sdf + 3f) * 0.14f);
+                    // Subtle top-left curved glass specular streak for depth
+                    float glassStreak = Mathf.Exp(-Mathf.Pow((uNorm - 0.18f) * 9f, 2f)) * Mathf.SmoothStep(0.25f, 0.85f, vNorm) * 0.10f;
+                    Color c = Color.Lerp(deepGlass, neon, innerEdge * 0.32f) + Color.white * glassStreak;
+                    c.a = Mathf.Clamp01(deepGlass.a + innerEdge * 0.28f + glassStreak);
                     px[y * w + x] = c;
                 }
                 else
                 {
-                    float ring = Mathf.Exp(-Mathf.Abs(sdf) * 0.24f);
-                    float brightLine = Mathf.Clamp01(1f - Mathf.Abs(sdf) * 0.32f);
-                    Color c = Color.Lerp(neon, Color.white, brightLine * 0.55f);
-                    c.a = Mathf.Clamp01(ring * 0.95f);
+                    // Sleeker thinner high-intensity aurora line
+                    float ring = Mathf.Exp(-Mathf.Abs(sdf) * 0.36f);
+                    float brightLine = Mathf.Clamp01(1f - Mathf.Abs(sdf) * 0.42f);
+                    Color c = Color.Lerp(neon, Color.white, brightLine * 0.65f);
+                    c.a = Mathf.Clamp01(Mathf.Max(ring * 0.92f, brightLine));
                     px[y * w + x] = c;
                 }
             }
@@ -569,13 +659,19 @@ public static class ProcessGeneratedSprites
         {
             float r = Mathf.Sqrt(nx * nx + ny * ny);
             float a = Mathf.Atan2(ny, nx);
-            float spiral = Mathf.Sin(a * 3f + r * 14f) * 0.5f + 0.5f;
-            float ring = Mathf.Exp(-Mathf.Abs(r - 0.52f) * 9f);
-            float halo = Mathf.Exp(-Mathf.Max(0f, r - 0.2f) * 4.2f) * (0.4f + 0.6f * spiral);
-            Color c = Color.Lerp(Palette.Hex("#8B5CF6"), Palette.Hex("#22D3EE"), spiral);
-            if (r < 0.24f) c = Color.Lerp(Color.black, Palette.Hex("#4C1D95"), r / 0.24f);
-            float alpha = Mathf.Clamp01((ring + halo) * (1f - Mathf.SmoothStep(0.75f, 0.98f, r)));
-            c.a = alpha;
+            float spiral = Mathf.Sin(a * 3f + r * 11f) * 0.5f + 0.5f;
+            float ring = Mathf.Exp(-Mathf.Abs(r - 0.48f) * 10f);
+            float outerRing = Mathf.Exp(-Mathf.Abs(r - 0.68f) * 14f) * (0.5f + 0.5f * spiral);
+            float halo = Mathf.Exp(-Mathf.Max(0f, r - 0.25f) * 3.2f) * (0.55f + 0.45f * spiral);
+            Color c = Color.Lerp(Palette.Hex("#C084FC"), Palette.Hex("#38BDF8"), spiral * 0.85f);
+            c = Color.Lerp(c, Color.white, ring * 0.65f);
+            if (r < 0.27f)
+            {
+                float horizon = Mathf.SmoothStep(0.21f, 0.27f, r);
+                c = Color.Lerp(new Color(0.02f, 0.01f, 0.06f, 1f), Palette.Hex("#9333EA"), horizon);
+            }
+            float edgeFade = 1f - Mathf.SmoothStep(0.78f, 0.98f, r);
+            c.a = r < 0.27f ? 1f : Mathf.Clamp01((ring * 1.2f + outerRing * 0.9f + halo * 0.85f) * edgeFade);
             return c;
         });
     }
@@ -584,16 +680,24 @@ public static class ProcessGeneratedSprites
     {
         BakeProceduralIcon(outPath, size, (nx, ny) =>
         {
-            // Diagonal flame trail from top-right to bottom-left rock core
-            float rx = nx * 0.707f + ny * 0.707f;
-            float ry = -nx * 0.707f + ny * 0.707f;
-            float headDist = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.22f, -0.22f));
-            float tail = rx > -0.22f ? Mathf.Exp(-Mathf.Abs(ry) * (4.5f + rx * 4f)) * Mathf.Clamp01(1f - rx * 1.1f) : 0f;
-            float core = Mathf.Clamp01((0.30f - headDist) * 14f);
-            Color flame = Color.Lerp(Palette.Hex("#EA580C"), Palette.Hex("#FDE047"), tail);
-            Color rock = Color.Lerp(Palette.Hex("#F97316"), Color.white, core * 0.6f);
-            Color c = core > 0.2f ? rock : flame;
-            c.a = Mathf.Clamp01(Mathf.Max(core, tail * 0.95f));
+            // Seamless capsule-tapered comet trail + fiery boulder head
+            Vector2 p = new Vector2(nx, ny);
+            Vector2 head = new Vector2(-0.28f, -0.28f);
+            Vector2 tailTip = new Vector2(0.62f, 0.62f);
+            Vector2 pa = p - head;
+            Vector2 ba = tailTip - head;
+            float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+            float distToAxis = (pa - ba * h).magnitude;
+            float coneRad = Mathf.Lerp(0.30f, 0.04f, h);
+            float flameA = Mathf.Exp(-Mathf.Max(0f, distToAxis - coneRad) * 9.5f) * (1f - h * 0.85f);
+
+            float headDist = Vector2.Distance(p, head);
+            float coreA = Mathf.Clamp01((0.30f - headDist) * 16f);
+
+            Color rock = Color.Lerp(Palette.Hex("#F97316"), new Color(1f, 0.95f, 0.74f), Mathf.Clamp01((0.24f - headDist) * 4.5f));
+            Color flame = Color.Lerp(Palette.Hex("#EA580C"), Palette.FeverGold, Mathf.Clamp01(1f - distToAxis * 3.2f - h * 0.35f));
+            Color c = Color.Lerp(flame, rock, coreA);
+            c.a = Mathf.Clamp01(Mathf.Max(coreA, flameA));
             return c;
         });
     }
@@ -603,12 +707,12 @@ public static class ProcessGeneratedSprites
         BakeProceduralIcon(outPath, size, (nx, ny) =>
         {
             float r = Mathf.Sqrt(nx * nx + ny * ny);
-            float w1 = Mathf.Exp(-Mathf.Abs(r - 0.30f) * 14f);
-            float w2 = Mathf.Exp(-Mathf.Abs(r - 0.54f) * 13f);
-            float w3 = Mathf.Exp(-Mathf.Abs(r - 0.76f) * 12f);
-            float waves = Mathf.Max(w1, Mathf.Max(w2 * 0.9f, w3 * 0.75f));
-            float centerDot = Mathf.Clamp01((0.16f - r) * 18f);
-            Color c = Color.Lerp(Palette.Hex("#06B6D4"), Palette.Hex("#A5F3FC"), centerDot + w1 * 0.5f);
+            float w1 = Mathf.Exp(-Mathf.Abs(r - 0.32f) * 16f);
+            float w2 = Mathf.Exp(-Mathf.Abs(r - 0.56f) * 15f);
+            float w3 = Mathf.Exp(-Mathf.Abs(r - 0.78f) * 14f);
+            float waves = Mathf.Max(w1, Mathf.Max(w2 * 0.92f, w3 * 0.82f));
+            float centerDot = Mathf.Clamp01((0.18f - r) * 20f);
+            Color c = Color.Lerp(Palette.Hex("#06B6D4"), Color.white, Mathf.Clamp01(centerDot * 0.75f + waves * 0.45f));
             c.a = Mathf.Clamp01(Mathf.Max(waves, centerDot));
             return c;
         });
@@ -619,13 +723,17 @@ public static class ProcessGeneratedSprites
         BakeProceduralIcon(outPath, size, (nx, ny) =>
         {
             float r = Mathf.Sqrt(nx * nx + ny * ny);
-            // 4-point glowing star + circular orbit
-            float star = Mathf.Exp(-(Mathf.Abs(nx) * 6f + Mathf.Abs(ny) * 2.1f)) +
-                         Mathf.Exp(-(Mathf.Abs(ny) * 6f + Mathf.Abs(nx) * 2.1f));
-            float core = Mathf.Exp(-r * 5.2f);
-            float ring = Mathf.Exp(-Mathf.Abs(r - 0.68f) * 12f) * 0.75f;
-            Color c = Color.Lerp(Palette.Hex("#EC4899"), Palette.Hex("#FDE047"), Mathf.Clamp01(star + core));
-            c.a = Mathf.Clamp01(star + core * 0.9f + ring) * (1f - Mathf.SmoothStep(0.82f, 0.98f, r));
+            // Vivid upward-arrow chevron + radiant magenta/gold starburst + outer ring
+            float shaft = (ny >= -0.50f && ny <= 0.22f && Mathf.Abs(nx) < 0.13f) ? 1f : 0f;
+            float tipW = Mathf.Lerp(0.46f, 0f, Mathf.Clamp01((ny - 0.08f) / 0.52f));
+            float head = (ny >= 0.08f && ny <= 0.60f && Mathf.Abs(nx) < tipW) ? 1f : 0f;
+            float arrow = Mathf.Max(shaft, head);
+            float ring = Mathf.Exp(-Mathf.Abs(r - 0.74f) * 13f);
+            float star = (Mathf.Exp(-(Mathf.Abs(nx - 0.44f) * 10f + Mathf.Abs(ny - 0.44f) * 3f)) +
+                          Mathf.Exp(-(Mathf.Abs(ny - 0.44f) * 10f + Mathf.Abs(nx - 0.44f) * 3f))) * 0.9f;
+            Color arrowCol = Color.Lerp(Palette.NeonMagenta, Palette.FeverGold, Mathf.Clamp01(ny * 0.6f + 0.55f));
+            Color c = Color.Lerp(arrowCol, Color.white, star * 0.8f);
+            c.a = Mathf.Clamp01(Mathf.Max(arrow, Mathf.Max(ring * 0.85f, star)));
             return c;
         });
     }
