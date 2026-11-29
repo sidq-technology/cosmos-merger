@@ -16,13 +16,16 @@ namespace CosmosMerge.Monetization
         [SerializeField] private string appKey = "REPLACE_WITH_LEVELPLAY_APP_KEY";
         [SerializeField] private string rewardedAdUnitId = "REPLACE_WITH_REWARDED_UNIT_ID";
         [SerializeField] private string interstitialAdUnitId = "REPLACE_WITH_INTERSTITIAL_UNIT_ID";
+        [SerializeField] private string bannerAdUnitId = "REPLACE_WITH_BANNER_UNIT_ID";
 
         [Header("Frequency Capping")]
-        [SerializeField] private float minSecondsBetweenInterstitials = 180f;
+        [SerializeField] private float minSecondsBetweenInterstitials = 120f;
 
         private LevelPlayRewardedAd _rewardedAd;
         private LevelPlayInterstitialAd _interstitialAd;
+        private LevelPlayBannerAd _bannerAd;
         private bool _adUnitsCreated;
+        private bool _bannerVisibleWanted = true;
         private bool _rewardEarnedInCurrentShow;
         private float _lastInterstitialTime = -999f;
 
@@ -95,6 +98,14 @@ namespace CosmosMerge.Monetization
                 _interstitialAd.OnAdImpressionDataReady -= OnImpressionDataReady;
                 _interstitialAd.DestroyAd();
             }
+
+            if (_bannerAd != null)
+            {
+                _bannerAd.OnAdLoaded -= OnBannerLoaded;
+                _bannerAd.OnAdLoadFailed -= OnBannerLoadFailed;
+                _bannerAd.OnAdImpressionDataReady -= OnImpressionDataReady;
+                _bannerAd.DestroyAd();
+            }
         }
 
         public void ShowRewarded(string placement, Action<bool> onComplete)
@@ -140,6 +151,23 @@ namespace CosmosMerge.Monetization
             _interstitialAd.ShowAd(placementName: placement);
         }
 
+        public void SetBannerVisible(bool visible)
+        {
+            _bannerVisibleWanted = visible;
+            bool vip = SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+            if (!visible || vip)
+            {
+                _bannerAd?.HideAd();
+                return;
+            }
+
+            if (_bannerAd != null)
+            {
+                _bannerAd.LoadAd();
+                _bannerAd.ShowAd();
+            }
+        }
+
         private void OnInitSuccess(LevelPlayConfiguration config)
         {
             Debug.Log("[AdService] LevelPlay SDK initialized successfully.");
@@ -178,6 +206,35 @@ namespace CosmosMerge.Monetization
             _interstitialAd.OnAdInfoChanged += OnInterstitialInfoChanged;
             _interstitialAd.OnAdImpressionDataReady += OnImpressionDataReady;
             LoadInterstitial();
+
+            var bannerCfg = new LevelPlayBannerAd.Config.Builder()
+                .SetSize(LevelPlayAdSize.CreateAdaptiveAdSize())
+                .SetPosition(LevelPlayBannerPosition.TopCenter)
+                .SetRespectSafeArea(true)
+                .SetDisplayOnLoad(true)
+                .SetPlacementName("top_banner")
+                .Build();
+            _bannerAd = new LevelPlayBannerAd(bannerAdUnitId, bannerCfg);
+            _bannerAd.OnAdLoaded += OnBannerLoaded;
+            _bannerAd.OnAdLoadFailed += OnBannerLoadFailed;
+            _bannerAd.OnAdImpressionDataReady += OnImpressionDataReady;
+            if (_bannerVisibleWanted && (SaveService.Instance == null || !SaveService.Instance.Data.isVipActive))
+            {
+                _bannerAd.LoadAd();
+                _bannerAd.ShowAd();
+            }
+        }
+
+        private void OnBannerLoaded(LevelPlayAdInfo adInfo)
+        {
+            bool vip = SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+            if (_bannerVisibleWanted && !vip) _bannerAd?.ShowAd();
+            else _bannerAd?.HideAd();
+        }
+
+        private void OnBannerLoadFailed(LevelPlayAdError error)
+        {
+            Debug.LogWarning($"[AdService] Top banner load failed: {error.ErrorMessage}");
         }
 
         private void LoadRewarded()

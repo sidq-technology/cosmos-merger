@@ -35,6 +35,7 @@ namespace CosmosMerge.UI
         private AtlasAndMapModals _modals;
 
         // Home dashboard refs
+        private RectTransform _homeTopBar;
         private UnityEngine.UI.Image _homeBackdropImg;
         private TextMeshProUGUI _homeTitlePrompt;
         private TextMeshProUGUI _homeCoinsText;
@@ -53,6 +54,11 @@ namespace CosmosMerge.UI
         private readonly List<RectTransform> _guideStepOrbs = new List<RectTransform>();
 
         // HUD refs
+        private RectTransform _hudTopStrip;
+        private RectTransform _hudPowerDock;
+        private RectTransform _hudQueueStrip;
+        private readonly RectTransform[] _powerSlotRects = new RectTransform[4];
+        private DropController _cachedDropper;
         private UnityEngine.UI.Image _hudLvlStarImg;
         private UnityEngine.UI.Image _hudEndlessInfImg;
         private UnityEngine.UI.Image _hudModeIcon;
@@ -287,8 +293,8 @@ namespace CosmosMerge.UI
             // Interactive glowing floating planets tucked in corners — pokeable!
             var planets = GameManager.CreatePlanetsThemeRuntime();
             int[] floatTiers = { 1, 3, 5, 8 };
-            Vector2[] floatCoords = { new Vector2(-420f, 680f), new Vector2(420f, 670f), new Vector2(-425f, -775f), new Vector2(415f, -755f) };
-            float[] floatSizes = { 116f, 126f, 130f, 162f };
+            Vector2[] floatCoords = { new Vector2(-444f, 646f), new Vector2(444f, 642f), new Vector2(-425f, -775f), new Vector2(415f, -755f) };
+            float[] floatSizes = { 98f, 106f, 130f, 162f };
             for (int i = 0; i < floatTiers.Length; i++)
             {
                 var t = planets.GetTier(floatTiers[i]);
@@ -317,10 +323,11 @@ namespace CosmosMerge.UI
                 _floatingPokeTimer.Add(-10f);
             }
 
-            // Top Home Utility Bar — ICON-DRIVEN
+            // Top Home Utility Bar — ICON-DRIVEN (starts cleanly below Top Adaptive Banner Safe Zone)
             var topUtility = UiKit.CreateNeonBorderPanel(panel, "HomeTopBar", new Vector2(0.5f, 1f),
                 new Vector2(980f, 108f), Palette.UiPanel, Palette.UiBorder, 28);
-            topUtility.anchoredPosition = new Vector2(0f, -82f);
+            topUtility.anchoredPosition = new Vector2(0f, -142f);
+            _homeTopBar = topUtility;
 
             // Coin icon + amount
             UiKit.CreateIconImage(topUtility, "CoinIcon", SpriteFactory.GetCoinIcon(),
@@ -484,10 +491,11 @@ namespace CosmosMerge.UI
         {
             var panel = UiKit.CreateEmptyRect(root, "HudPanel", Vector2.zero, Vector2.one);
 
-            // 1. Compact Status Bar: Level + Score + Timer + Pause
+            // 1. Compact Status Bar: Level + Score + Mode + Pause (positioned below Top Banner Safe Zone)
             var topBar = UiKit.CreateNeonBorderPanel(panel, "TopStatusStrip", new Vector2(0.5f, 1f),
-                new Vector2(1020f, 96f), Palette.SpaceVioletDeep, Palette.UiBorder, 24);
-            topBar.anchoredPosition = new Vector2(0f, -16f);
+                new Vector2(1020f, 88f), Palette.SpaceVioletDeep, Palette.UiBorder, 24);
+            topBar.anchoredPosition = new Vector2(0f, -138f);
+            _hudTopStrip = topBar;
 
             // Left: Level number (or ∞ icon for Endless)
             var lvlCrest = UiKit.CreateNeonBorderPanel(topBar, "LevelCrest", new Vector2(0.5f, 0.5f),
@@ -550,8 +558,9 @@ namespace CosmosMerge.UI
             // 2. Power-Up Cards — Galaxy Drop 3D Glossy Capsule Style (icon + cost badge)
             var powerDock = UiKit.CreateEmptyRect(panel, "PowerUpDock", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
             powerDock.pivot = new Vector2(0.5f, 1f);
-            powerDock.sizeDelta = new Vector2(1020f, 96f);
-            powerDock.anchoredPosition = new Vector2(0f, -122f);
+            powerDock.sizeDelta = new Vector2(1020f, 84f);
+            powerDock.anchoredPosition = new Vector2(0f, -242f);
+            _hudPowerDock = powerDock;
 
             var powerConfigs = new (PowerUpKind kind, string resPath, Color fill, Color border, float yLift)[]
             {
@@ -566,13 +575,14 @@ namespace CosmosMerge.UI
             {
                 var cfg = powerConfigs[i];
                 var slot = UiKit.CreateNeonBorderPanel(powerDock, $"PowerSlot_{i}", new Vector2(0.5f, 0.5f),
-                    new Vector2(230f, 88f), cfg.fill, cfg.border, 22);
+                    new Vector2(230f, 82f), cfg.fill, cfg.border, 22);
                 slot.anchoredPosition = new Vector2(slotX[i], cfg.yLift);
+                _powerSlotRects[i] = slot;
 
                 // Subtle top edge sheen hairline (3D glass look without clouding icon)
                 var gloss = UiKit.CreateRoundedPanel(slot, "InnerGloss", new Vector2(0.5f, 0.5f),
                     new Vector2(204f, 12f), new Color(1f, 1f, 1f, 0.09f), 6);
-                gloss.anchoredPosition = new Vector2(0f, 31f);
+                gloss.anchoredPosition = new Vector2(0f, 28f);
                 gloss.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
                 var btn = slot.gameObject.AddComponent<UnityEngine.UI.Button>();
@@ -594,8 +604,9 @@ namespace CosmosMerge.UI
 
             // 3. Queue Strip — Interactive Swap button on Cyan Ring + clean Goal counter
             var queueBar = UiKit.CreateNeonBorderPanel(panel, "QueueAndGoalStrip", new Vector2(0.5f, 1f),
-                new Vector2(1020f, 88f), Palette.UiPanel, Palette.UiBorder, 24);
-            queueBar.anchoredPosition = new Vector2(0f, -226f);
+                new Vector2(1020f, 80f), Palette.UiPanel, Palette.UiBorder, 24);
+            queueBar.anchoredPosition = new Vector2(0f, -334f);
+            _hudQueueStrip = queueBar;
 
             float[] qX = { -402f, -280f, -184f };
             float[] qSize = { 74f, 58f, 46f };
@@ -704,14 +715,15 @@ namespace CosmosMerge.UI
         private RectTransform BuildToastPanel(RectTransform root)
         {
             var toast = UiKit.CreateNeonBorderPanel(root, "DiscoveryToast", new Vector2(0.5f, 1f),
-                new Vector2(920f, 108f), Palette.UiPanelElevated, Palette.AccentGold, 24);
-            toast.anchoredPosition = new Vector2(0f, -326f);
+                new Vector2(920f, 82f), Palette.UiPanelElevated, Palette.AccentGold, 22);
+            toast.anchoredPosition = new Vector2(0f, -418f);
+            toast.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-            _toastIconImg = UiKit.CreateIconImage(toast, "ToastIcon", null, new Vector2(-385f, 0f), new Vector2(78f, 78f));
-            _toastTitleText = UiKit.CreateTmp(toast, "ToastTitle", "DISCOVERED: EARTH", 25f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(46f, 24f), new Vector2(740f, 34f), TextAlignmentOptions.Left);
-            _toastFactText = UiKit.CreateTmp(toast, "ToastFact", "Fact text", 19f, FontStyles.Normal, Palette.UiTextPrimary,
-                new Vector2(46f, -18f), new Vector2(740f, 52f), TextAlignmentOptions.Left);
+            _toastIconImg = UiKit.CreateIconImage(toast, "ToastIcon", null, new Vector2(-390f, 0f), new Vector2(64f, 64f));
+            _toastTitleText = UiKit.CreateTmp(toast, "ToastTitle", "DISCOVERED: EARTH", 23f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(42f, 19f), new Vector2(740f, 30f), TextAlignmentOptions.Left);
+            _toastFactText = UiKit.CreateTmp(toast, "ToastFact", "Fact text", 18f, FontStyles.Normal, Palette.UiTextPrimary,
+                new Vector2(42f, -15f), new Vector2(740f, 42f), TextAlignmentOptions.Left);
             _toastFactText.textWrappingMode = TextWrappingModes.Normal;
 
             toast.gameObject.SetActive(false);
@@ -1058,7 +1070,7 @@ namespace CosmosMerge.UI
                         : new Color(0.25f, 0.25f, 0.35f, 0.45f);
                 }
 
-                MonetizationCoordinator.Instance?.TryShowInterstitialOnGameOver();
+                MonetizationCoordinator.Instance?.TryShowInterstitialOnLevelComplete();
             }
 
             if (_fingerGuideRoot != null)
@@ -1565,6 +1577,7 @@ namespace CosmosMerge.UI
             }
 
             RefreshEmergencyBoosterButton();
+            RefreshTopAdSafeOffsets(vip);
 
             if (gm != null && gm.CampaignLevels.Count > 0)
             {
@@ -1616,6 +1629,27 @@ namespace CosmosMerge.UI
                     ? MonetizationCoordinator.Instance.GetMonthlyPriceLabel()
                     : "$2.99 / mo";
                 _vipPriceBtnLabel.text = vip ? "VIP ACTIVE" : $"GET VIP - {price}";
+            }
+        }
+
+        private void RefreshTopAdSafeOffsets(bool isVip)
+        {
+            MonetizationCoordinator.Instance?.SetTopBannerVisible(!isVip);
+            if (isVip)
+            {
+                if (_homeTopBar != null) _homeTopBar.anchoredPosition = new Vector2(0f, -82f);
+                if (_hudTopStrip != null) _hudTopStrip.anchoredPosition = new Vector2(0f, -16f);
+                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -122f);
+                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -226f);
+                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -326f);
+            }
+            else
+            {
+                if (_homeTopBar != null) _homeTopBar.anchoredPosition = new Vector2(0f, -142f);
+                if (_hudTopStrip != null) _hudTopStrip.anchoredPosition = new Vector2(0f, -138f);
+                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -242f);
+                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -334f);
+                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -418f);
             }
         }
 
@@ -1751,12 +1785,30 @@ namespace CosmosMerge.UI
 
                     if (_fingerGuideRoot != null && _fingerGuideRoot.gameObject.activeInHierarchy && _fingerPointer != null)
                     {
-                        var dropper = FindAnyObjectByType<DropController>();
+                        if (_cachedDropper == null) _cachedDropper = FindAnyObjectByType<DropController>();
                         float targetCanvasX = 0f;
-                        if (dropper != null && GameManager.Instance != null && GameManager.Instance.jarHalfWidth > 0.1f)
-                            targetCanvasX = (dropper.GetSuggestedTutorialX() / GameManager.Instance.jarHalfWidth) * 320f;
+                        if (_cachedDropper != null && GameManager.Instance != null && GameManager.Instance.jarHalfWidth > 0.1f)
+                            targetCanvasX = (_cachedDropper.GetSuggestedTutorialX() / GameManager.Instance.jarHalfWidth) * 320f;
                         float sweep = Mathf.Lerp(-220f, targetCanvasX, 0.5f + 0.5f * Mathf.Sin(t * 2.2f));
                         _fingerPointer.anchoredPosition = new Vector2(sweep, 22f);
+                    }
+
+                    // 15s idle smart power-up hint: gentle pulse on BlackHole (0) & Upgrade (3) instead of surprise popup ads
+                    if (_cachedDropper == null) _cachedDropper = FindAnyObjectByType<DropController>();
+                    bool idleHint = _cachedDropper != null && _cachedDropper.IsPlayerIdleHintActive;
+                    for (int i = 0; i < _powerSlotRects.Length; i++)
+                    {
+                        var prt = _powerSlotRects[i];
+                        if (prt == null) continue;
+                        if (idleHint && (i == 0 || i == 3))
+                        {
+                            float s = 1f + 0.055f * Mathf.Max(0f, Mathf.Sin(t * 5.2f - i * 0.6f));
+                            prt.localScale = new Vector3(s, s, 1f);
+                        }
+                        else
+                        {
+                            prt.localScale = Vector3.one;
+                        }
                     }
                 }
 

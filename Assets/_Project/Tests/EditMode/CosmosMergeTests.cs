@@ -72,7 +72,21 @@ namespace CosmosMerge.Tests
             Assert.GreaterOrEqual(data.coins, 150);
             Assert.AreEqual(1, data.highestUnlockedLevel);
             Assert.IsTrue(data.hapticsEnabled);
+            Assert.AreEqual(0, data.levelsCompletedTotal);
             Assert.AreEqual("vip_monthly_pass", SubscriptionService.VipMonthlyProductId);
+        }
+
+        [Test]
+        public void LevelCompleteAdPacing_MatchesThirdThenEverySecondWin()
+        {
+            Assert.IsFalse(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(0));
+            Assert.IsFalse(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(1));
+            Assert.IsFalse(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(2));
+            Assert.IsTrue(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(3));
+            Assert.IsFalse(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(4));
+            Assert.IsTrue(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(5));
+            Assert.IsFalse(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(6));
+            Assert.IsTrue(MonetizationCoordinator.ShouldShowLevelCompleteInterstitial(7));
         }
 
         [Test]

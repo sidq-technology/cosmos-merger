@@ -798,7 +798,16 @@ namespace CosmosMerge.Core
         private void SetState(GameState newState)
         {
             State = newState;
+            Screen.sleepTimeout = newState == GameState.Playing
+                ? SleepTimeout.NeverSleep
+                : SleepTimeout.SystemSetting;
             OnStateChanged?.Invoke(State);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
 
         private void ClearAllItems()

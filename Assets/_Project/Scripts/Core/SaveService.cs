@@ -32,6 +32,7 @@ namespace CosmosMerge.Core
         public int shakeCharges = 2;
         public int popCharges = 2;
         public int claimedStarChests;
+        public int levelsCompletedTotal;
     }
 
     /// <summary>
@@ -233,6 +234,7 @@ namespace CosmosMerge.Core
                 UnlockTheme("ocean");
 
             Data.coins += Mathf.Max(0, coinReward);
+            Data.levelsCompletedTotal++;
             SaveLocal(alsoSyncCloud: true);
         }
 

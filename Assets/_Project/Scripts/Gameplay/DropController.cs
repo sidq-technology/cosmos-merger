@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CosmosMerge.Audio;
 using CosmosMerge.Core;
@@ -14,10 +15,12 @@ namespace CosmosMerge.Gameplay
     public class DropController : MonoBehaviour
     {
         [SerializeField] private float dropCooldown = 0.42f;
+        [SerializeField] private float idleHintDelaySeconds = 15f;
         [SerializeField] private LineRenderer aimLine;
 
         private MergeItem _pendingItem;
         private float _nextAllowedDropTime;
+        private float _lastActivityTime;
         private bool _isDragging;
         private float _currentAimX;
         private float _lastSparkleX;
@@ -29,6 +32,15 @@ namespace CosmosMerge.Gameplay
 
         public bool HasPendingItem => _pendingItem != null;
         public int PendingTierIndex => _pendingItem != null ? _pendingItem.TierIndex : -1;
+        public bool IsPlayerIdleHintActive { get; private set; }
+        public event Action<bool> OnIdleHintChanged;
+
+        private void SetIdleHintActive(bool active)
+        {
+            if (IsPlayerIdleHintActive == active) return;
+            IsPlayerIdleHintActive = active;
+            OnIdleHintChanged?.Invoke(active);
+        }
 
         public bool UpgradePendingOrb()
         {
@@ -124,6 +136,7 @@ namespace CosmosMerge.Gameplay
             if (gm == null || gm.State != GameState.Playing)
             {
                 _isDragging = false;
+                SetIdleHintActive(false);
                 HideAimVisuals();
                 return;
             }
@@ -138,12 +151,18 @@ namespace CosmosMerge.Gameplay
 
             if (_pendingItem == null)
             {
+                SetIdleHintActive(false);
                 HideAimVisuals();
                 return;
             }
 
-            // Gentle float & hover sway for held orb
-            float hoverY = gm.dropSpawnY + Mathf.Sin(Time.unscaledTime * 3.4f) * 0.032f;
+            bool idleNow = !_isDragging && (Time.unscaledTime - _lastActivityTime >= idleHintDelaySeconds);
+            SetIdleHintActive(idleNow);
+
+            // Gentle float & hover sway (stronger lively nudge after 15s idle)
+            float amp = idleNow ? 0.068f : 0.032f;
+            float freq = idleNow ? 6.2f : 3.4f;
+            float hoverY = gm.dropSpawnY + Mathf.Sin(Time.unscaledTime * freq) * amp;
             _pendingItem.transform.position = new Vector3(_currentAimX, hoverY, 0f);
 
             var pointer = Pointer.current;
@@ -157,6 +176,8 @@ namespace CosmosMerge.Gameplay
 
             if (pointer.press.wasPressedThisFrame)
             {
+                _lastActivityTime = Time.unscaledTime;
+                SetIdleHintActive(false);
                 if (IsScreenPosOverUi(screenPos))
                 {
                     _isDragging = false;
@@ -169,10 +190,12 @@ namespace CosmosMerge.Gameplay
             }
             else if (_isDragging && pointer.press.isPressed)
             {
+                _lastActivityTime = Time.unscaledTime;
                 MoveAimToScreenX(screenPos);
             }
             else if (_isDragging && pointer.press.wasReleasedThisFrame)
             {
+                _lastActivityTime = Time.unscaledTime;
                 _isDragging = false;
                 ReleasePendingItem();
             }
@@ -186,6 +209,8 @@ namespace CosmosMerge.Gameplay
             if (gm == null) return;
 
             ClearPending();
+            _lastActivityTime = Time.unscaledTime;
+            SetIdleHintActive(false);
             var tier = gm.ActiveTheme.GetTier(tierIndex);
             float clampedX = ClampAimX(_currentAimX, tier.radius, gm.jarHalfWidth);
             _currentAimX = clampedX;

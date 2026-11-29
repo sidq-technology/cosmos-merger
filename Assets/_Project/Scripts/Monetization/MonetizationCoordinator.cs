@@ -9,6 +9,7 @@ namespace CosmosMerge.Monetization
         bool IsRewardedReady { get; }
         void ShowRewarded(string placement, Action<bool> onComplete);
         void ShowInterstitialIfReady(string placement);
+        void SetBannerVisible(bool visible);
     }
 
     public interface ISubscriptionProvider
@@ -71,11 +72,33 @@ namespace CosmosMerge.Monetization
             onComplete?.Invoke(false);
         }
 
+        /// <summary>
+        /// Level-complete pacing: first 2 wins stay 100% ad-free, 1st ad at 3rd completion,
+        /// then every 2 completed levels (3, 5, 7, 9...).
+        /// </summary>
+        public static bool ShouldShowLevelCompleteInterstitial(int totalCompletedLevels)
+        {
+            return totalCompletedLevels >= 3 && (totalCompletedLevels - 3) % 2 == 0;
+        }
+
         public void TryShowInterstitialOnGameOver()
         {
             if (IsVipActive) return;
             if (SaveService.Instance != null && SaveService.Instance.Data.gamesPlayed < 2) return;
             AdProvider?.ShowInterstitialIfReady("game_over");
+        }
+
+        public void TryShowInterstitialOnLevelComplete()
+        {
+            if (IsVipActive) return;
+            int wins = SaveService.Instance != null ? SaveService.Instance.Data.levelsCompletedTotal : 0;
+            if (!ShouldShowLevelCompleteInterstitial(wins)) return;
+            AdProvider?.ShowInterstitialIfReady("level_complete");
+        }
+
+        public void SetTopBannerVisible(bool visible)
+        {
+            AdProvider?.SetBannerVisible(!IsVipActive && visible);
         }
 
         public void PurchaseMonthlyVip(Action<bool, string> onResult)
