@@ -15,7 +15,7 @@
 
 ## About
 
-**Cosmos Merge** (`com.cosmosgames.cosmosmerge`) is a Suika-inspired 2D physics merge puzzle built with **Unity 6** and **Universal Render Pipeline (URP)**. Players drop glowing orbs into a neon glass jar—merging identical tiers into larger celestial bodies, tropical fruits, or deep-sea creatures while learning bite-sized science fun facts along the way.
+**Cosmos Merge** (`com.sidq.cosmosmerger`) is a Suika-inspired 2D physics merge puzzle built with **Unity 6** and **Universal Render Pipeline (URP)**. Players drop glowing orbs into a neon glass jar—merging identical tiers into larger celestial bodies, tropical fruits, or deep-sea creatures while learning bite-sized science fun facts along the way.
 
 ---
 
@@ -90,7 +90,7 @@ CosmosMerge/
 | Setting | Value |
 | :--- | :--- |
 | **Unity Version** | `6000.6.11f1` (Unity 6) |
-| **Package Identifier** | `com.cosmosgames.cosmosmerge` |
+| **Package Identifier** | `com.sidq.cosmosmerger` |
 | **Android SDK** | Min `API 26` (Android 8.0+) / Target `API 36` |
 | **Scripting Backend** | `IL2CPP` (`ARM64` + `ARMv7`), `OptimizeSize`, `Master` |
 | **Stripping & Minify** | `ManagedStrippingLevel.Medium` (`link.xml`), `AndroidMinifyRelease: 1`, `ASTC 6x6` |
