@@ -24,15 +24,18 @@ namespace CosmosMerge.Gameplay
         private Coroutine _visualAnimRoutine;
         private float _lastSquashTime = -10f;
 
+        private string _themeId = "planets";
+        private bool _isMerging;
+        private float _droppedAtTime = -1f;
+
         public int UniqueId { get; private set; }
         public MergeTierData TierData { get; private set; }
         public int TierIndex => TierData != null ? TierData.tierIndex : 0;
         public bool HasBeenDropped { get; private set; }
         public bool IsFrozen { get; private set; }
-        public bool HasSettled => HasBeenDropped && !IsFrozen && (_droppedAtTime >= 0f && Time.time - _droppedAtTime > 1.1f);
-
-        private bool _isMerging;
-        private float _droppedAtTime = -1f;
+        public bool IsStoneBlocker { get; private set; }
+        public int StoneHp { get; private set; }
+        public bool HasSettled => HasBeenDropped && !IsFrozen && !IsStoneBlocker && (_droppedAtTime >= 0f && Time.time - _droppedAtTime > 1.1f);
 
         private void Awake()
         {
@@ -62,13 +65,16 @@ namespace CosmosMerge.Gameplay
                 rootSr.enabled = false;
         }
 
-        public void Initialize(string themeId, MergeTierData tier, PhysicsMaterial2D physMat, bool isDropped)
+        public void Initialize(string themeId, MergeTierData tier, PhysicsMaterial2D physMat, bool isDropped, float gravityScale = 1.45f)
         {
             EnsureVisualHierarchy();
 
+            _themeId = string.IsNullOrEmpty(themeId) ? "planets" : themeId;
             UniqueId = ++_nextUniqueId;
             TierData = tier;
             _isMerging = false;
+            IsStoneBlocker = false;
+            StoneHp = 0;
             HasBeenDropped = isDropped;
             _droppedAtTime = isDropped ? Time.time : -1f;
 
@@ -98,13 +104,60 @@ namespace CosmosMerge.Gameplay
             _col.sharedMaterial = physMat;
 
             _rb.mass = 0.8f + tier.tierIndex * 0.45f;
-            _rb.gravityScale = 1.45f;
+            _rb.gravityScale = gravityScale;
             _rb.linearDamping = 0.25f;
             _rb.angularDamping = 0.6f;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             SetFrozen(false);
             SetPhysicsActive(isDropped);
         }
+
+        public void SetStoneBlocker(int hp = 2)
+        {
+            EnsureVisualHierarchy();
+            IsStoneBlocker = true;
+            StoneHp = Mathf.Clamp(hp, 1, 2);
+            SetFrozen(false);
+            if (_haloSr != null) _haloSr.gameObject.SetActive(false);
+            if (_sr != null)
+            {
+                _sr.sprite = SpriteFactory.GetStoneBlockerSprite(_themeId, StoneHp);
+                _sr.color = Palette.SpriteIdentity;
+            }
+            if (_rb != null)
+                _rb.mass = 2.4f;
+        }
+
+        /// <summary>Applies shockwave damage from a nearby merge; returns true when shattered.</summary>
+        public bool DamageStoneBlocker(int amount = 1)
+        {
+            if (!IsStoneBlocker) return false;
+            StoneHp = Mathf.Max(0, StoneHp - Mathf.Max(1, amount));
+            if (StoneHp > 0)
+            {
+                if (_sr != null) _sr.sprite = SpriteFactory.GetStoneBlockerSprite(_themeId, StoneHp);
+                PlaySquashStretch(1.18f, 0.84f, 0.20f);
+                GameManager.Instance?.Vfx?.PlayImpactSparks(transform.position, Palette.WarnAmber);
+                AudioManager.Instance?.PlayIceBreak();
+                return false;
+            }
+            return true;
+        }
+
+        private void FixedUpdate()
+        {
+            if (!HasBeenDropped || _rb == null || !IsPhysicsRunning()) return;
+            var gm = GameManager.Instance;
+            if (gm == null || gm.State != GameState.Playing) return;
+            float wave = gm.ActiveLateralWaveForce;
+            if (Mathf.Abs(wave) > 0.001f)
+            {
+                float dir = Mathf.Sin(Time.time * 1.45f + UniqueId * 0.85f);
+                _rb.AddForce(new Vector2(dir * wave * _rb.mass, 0f), ForceMode2D.Force);
+            }
+        }
+
+        private bool IsPhysicsRunning() => _rb != null && _rb.bodyType == RigidbodyType2D.Dynamic;
 
         public void SetFrozen(bool frozen)
         {
@@ -215,7 +268,7 @@ namespace CosmosMerge.Gameplay
             {
                 if (!other.HasBeenDropped || other._isMerging) return;
 
-                if (!IsFrozen && !other.IsFrozen && other.TierIndex == TierIndex)
+                if (!IsFrozen && !other.IsFrozen && !IsStoneBlocker && !other.IsStoneBlocker && other.TierIndex == TierIndex)
                 {
                     // Deterministic tiebreaker prevents duplicate merges in the same physics step
                     if (UniqueId > other.UniqueId) return;
@@ -253,9 +306,9 @@ namespace CosmosMerge.Gameplay
         private void OnCollisionStay2D(Collision2D collision)
         {
             // Fallback in case two items spawn already overlapping
-            if (!HasBeenDropped || _isMerging || IsFrozen) return;
+            if (!HasBeenDropped || _isMerging || IsFrozen || IsStoneBlocker) return;
             if (!collision.collider.TryGetComponent<MergeItem>(out var other)) return;
-            if (!other.HasBeenDropped || other._isMerging || other.IsFrozen) return;
+            if (!other.HasBeenDropped || other._isMerging || other.IsFrozen || other.IsStoneBlocker) return;
             if (other.TierIndex != TierIndex) return;
             if (UniqueId > other.UniqueId) return;
 

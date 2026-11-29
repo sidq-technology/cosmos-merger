@@ -307,7 +307,7 @@ namespace CosmosMerge.Gameplay
             if (closestDist < float.MaxValue)
                 bestLandY = Mathf.Max(gm.jarBottomY + r, origin.y - closestDist);
 
-            if (firstHitOrb != null && !firstHitOrb.IsFrozen && firstHitOrb.TierIndex == _pendingItem.TierIndex)
+            if (firstHitOrb != null && !firstHitOrb.IsFrozen && !firstHitOrb.IsStoneBlocker && firstHitOrb.TierIndex == _pendingItem.TierIndex)
                 matchedMergeTarget = firstHitOrb;
 
             bool hasMergeMatch = matchedMergeTarget != null;

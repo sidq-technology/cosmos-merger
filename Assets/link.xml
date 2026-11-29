@@ -1,0 +1,15 @@
+<linker>
+    <assembly fullname="CosmosMerge" preserve="all"/>
+    <assembly fullname="PlayerSave" preserve="all"/>
+    <assembly fullname="PlayerAuthentication" preserve="all"/>
+    <assembly fullname="LiveOps" preserve="all"/>
+    <assembly fullname="Unity.LevelPlay" preserve="all"/>
+    <assembly fullname="Unity.Purchasing" preserve="all"/>
+    <assembly fullname="Unity.Purchasing.Stores" preserve="all"/>
+    <assembly fullname="Unity.Services.Core" preserve="all"/>
+    <assembly fullname="Unity.Services.Authentication" preserve="all"/>
+    <assembly fullname="Unity.Services.CloudSave" preserve="all"/>
+    <assembly fullname="Unity.Services.RemoteConfig" preserve="all"/>
+    <assembly fullname="Unity.InputSystem" preserve="all"/>
+    <assembly fullname="Unity.TextMeshPro" preserve="all"/>
+</linker>

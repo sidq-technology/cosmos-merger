@@ -1225,6 +1225,133 @@ namespace CosmosMerge.Core
             return a > 0.01f ? new Color(1f, 1f, 1f, a) : Color.clear;
         });
 
+        /// <summary>Dropping orb + downward motion arc icon for Move/Drop Limit HUD pill.</summary>
+        public static Sprite GetDropOrbIcon() => BuildSdfIcon("ui_drop_orb_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float orb = Vector2.Distance(p, new Vector2(0f, 0.24f)) - 0.34f;
+            float chev1 = SdSegment(p, new Vector2(-0.34f, -0.22f), new Vector2(0f, -0.44f)) - 0.06f;
+            float chev2 = SdSegment(p, new Vector2(0.34f, -0.22f), new Vector2(0f, -0.44f)) - 0.06f;
+            float chev3 = SdSegment(p, new Vector2(-0.24f, -0.46f), new Vector2(0f, -0.66f)) - 0.05f;
+            float chev4 = SdSegment(p, new Vector2(0.24f, -0.46f), new Vector2(0f, -0.66f)) - 0.05f;
+            float a = AaMask(Mathf.Min(orb, Mathf.Min(Mathf.Min(chev1, chev2), Mathf.Min(chev3, chev4))));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        /// <summary>Gold-trimmed Treasure Chest icon for Star Milestone Rewards.</summary>
+        public static Sprite GetChestIcon() => BuildSdfIcon("ui_chest_icon_128", 128, (nx, ny) =>
+        {
+            float baseBox = SdRoundBox(nx, ny + 0.22f, 0.62f, 0.34f, 0.09f);
+            float lidBox = SdRoundBox(nx, ny - 0.24f, 0.66f, 0.24f, 0.16f);
+            float latch = SdRoundBox(nx, ny + 0.02f, 0.14f, 0.16f, 0.04f);
+            float mBase = AaMask(baseBox);
+            float mLid = AaMask(lidBox);
+            float mLatch = AaMask(latch);
+            float a = Mathf.Max(mBase, Mathf.Max(mLid, mLatch));
+            if (a <= 0f) return Color.clear;
+
+            Color wood = mLid > mBase ? Palette.Hex("#9333EA") : Palette.Hex("#6B21A8");
+            bool band = Mathf.Abs(nx) > 0.44f || Mathf.Abs(ny - 0.02f) < 0.055f;
+            Color c = (mLatch > 0.4f || band) ? Palette.FeverGold : wood;
+            c.a = a;
+            return c;
+        });
+
+        /// <summary>Six-point frosty ice crystal icon for Cryo Melt mission headers.</summary>
+        public static Sprite GetIceCrystalIcon() => BuildSdfIcon("ui_ice_crystal_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float d = SdSegment(p, new Vector2(0f, -0.68f), new Vector2(0f, 0.68f)) - 0.06f;
+            d = Mathf.Min(d, SdSegment(p, new Vector2(-0.59f, -0.34f), new Vector2(0.59f, 0.34f)) - 0.06f);
+            d = Mathf.Min(d, SdSegment(p, new Vector2(-0.59f, 0.34f), new Vector2(0.59f, -0.34f)) - 0.06f);
+            d = Mathf.Min(d, Vector2.Distance(p, Vector2.zero) - 0.20f);
+            float a = AaMask(d);
+            if (a <= 0f) return Color.clear;
+            Color c = Color.Lerp(Palette.IceBlue, Color.white, 0.35f + 0.3f * (1f - Vector2.Distance(p, Vector2.zero)));
+            c.a = a;
+            return c;
+        });
+
+        /// <summary>Theme-styled Stone Blocker obstacle sprite (unmergeable; cracks at 1 HP then shatters).</summary>
+        public static Sprite GetStoneBlockerSprite(string themeId, int hp)
+        {
+            int clampedHp = Mathf.Clamp(hp, 1, 2);
+            string key = $"stone_blocker_{themeId}_{clampedHp}";
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int size = 160;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+
+            Color darkCol = themeId == "fruits"
+                ? Palette.Hex("#2E1005")
+                : (themeId == "ocean" ? Palette.Hex("#083344") : Palette.Hex("#1E293B"));
+            Color midCol = themeId == "fruits"
+                ? Palette.Hex("#78350F")
+                : (themeId == "ocean" ? Palette.Hex("#0E7490") : Palette.Hex("#475569"));
+            Color lightCol = themeId == "fruits"
+                ? Palette.Hex("#B45309")
+                : (themeId == "ocean" ? Palette.Hex("#22D3EE") : Palette.Hex("#CBD5E1"));
+            Color crackGlow = clampedHp == 1 ? Palette.FeverGold : Palette.Hex("#0F172A");
+
+            Vector3 lDir = new Vector3(-0.48f, 0.56f, 0.68f).normalized;
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - half) / (half * 0.88f);
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / (half * 0.88f);
+                    float ang = Mathf.Atan2(ny, nx);
+                    float rockJitter = 0.045f * Mathf.Sin(ang * 5f + 0.7f) + 0.03f * Mathf.Cos(ang * 8f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny) - rockJitter;
+                    float alpha = AaMask(r - 0.94f, 0.038f);
+                    if (alpha <= 0f)
+                    {
+                        px[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float r2 = Mathf.Min(0.98f, nx * nx + ny * ny);
+                    float nz = Mathf.Sqrt(Mathf.Clamp01(1f - r2 * 0.92f));
+                    Vector3 n = new Vector3(nx, ny, nz).normalized;
+                    float diff = Mathf.Clamp01(Vector3.Dot(n, lDir));
+                    float fresnel = Mathf.Pow(1f - nz, 2.2f);
+                    float noise = Mathf.PerlinNoise(nx * 5.2f + 4.2f, ny * 5.2f + 1.9f);
+                    float pitA = Mathf.Clamp01((0.18f - Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.32f, 0.24f))) * 7f);
+                    float pitB = Mathf.Clamp01((0.14f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.36f, -0.22f))) * 8f);
+                    float shade = Mathf.Clamp01(diff * 0.72f + noise * 0.28f - pitA * 0.35f - pitB * 0.30f);
+
+                    Color c = Color.Lerp(darkCol, midCol, Mathf.SmoothStep(0f, 0.65f, shade));
+                    c = Color.Lerp(c, lightCol, Mathf.SmoothStep(0.62f, 1.0f, shade) * 0.75f + fresnel * 0.28f);
+
+                    // Jagged rock fissure cracks
+                    Vector2 p = new Vector2(nx, ny);
+                    float jag1 = SdSegment(p, new Vector2(-0.56f, 0.38f), new Vector2(-0.18f, 0.14f));
+                    float jag2 = SdSegment(p, new Vector2(-0.18f, 0.14f), new Vector2(0.06f, -0.06f));
+                    float jag3 = SdSegment(p, new Vector2(0.06f, -0.06f), new Vector2(0.50f, -0.42f));
+                    float jag4 = SdSegment(p, new Vector2(0.06f, -0.06f), new Vector2(0.28f, 0.44f));
+                    float cDist = Mathf.Min(Mathf.Min(jag1, jag2), Mathf.Min(jag3, jag4));
+                    float crackMask = clampedHp == 1
+                        ? AaMask(cDist - 0.032f, 0.018f)
+                        : AaMask(Mathf.Min(jag1, jag2) - 0.016f, 0.018f) * 0.45f;
+
+                    c = Color.Lerp(c, crackGlow, crackMask * 0.90f);
+                    c.a = alpha;
+                    px[y * size + x] = c;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size * 0.88f);
+            Cache[key] = sp;
+            return sp;
+        }
+
         private static Color AlphaBlend(Color dst, Color src)
         {
             float outA = src.a + dst.a * (1f - src.a);

@@ -111,7 +111,19 @@ public static class ProcessGeneratedSprites
         WireThemeSprites("Assets/_Project/Data/OceanTheme.asset", i => $"{OutDir}/Ocean/ocean_{i}.png");
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[ProcessGeneratedSprites] All cosmic & fruit textures processed and wired cleanly.");
+        OptimizeAndroidBuildSettings();
+        Debug.Log("[ProcessGeneratedSprites] All cosmic & fruit textures processed and Android build optimization applied.");
+    }
+
+    public static void OptimizeAndroidBuildSettings()
+    {
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+        PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
+        PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Master);
+        PlayerSettings.mipStripping = true;
+        PlayerSettings.stripUnusedMeshComponents = true;
+        PlayerSettings.stripEngineCode = true;
+        AssetDatabase.SaveAssets();
     }
 
     private static void WireThemeSprites(string themePath, Func<int, string> spritePathFn)
@@ -158,6 +170,17 @@ public static class ProcessGeneratedSprites
         importer.textureCompression = TextureImporterCompression.Compressed;
         if (border.HasValue)
             importer.spriteBorder = border.Value;
+
+        var androidSettings = new TextureImporterPlatformSettings
+        {
+            name = "Android",
+            overridden = true,
+            maxTextureSize = assetPath.IndexOf("Backdrop", StringComparison.OrdinalIgnoreCase) >= 0 ? 1024 : 512,
+            format = TextureImporterFormat.ASTC_6x6,
+            compressionQuality = 50,
+            textureCompression = TextureImporterCompression.Compressed
+        };
+        importer.SetPlatformTextureSettings(androidSettings);
         importer.SaveAndReimport();
     }
 

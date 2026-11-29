@@ -184,7 +184,7 @@ namespace CosmosMerge.Gameplay
             for (int i = 0; i < gm.ActiveItems.Count; i++)
             {
                 var item = gm.ActiveItems[i];
-                if (item == null || !item.HasBeenDropped || item.IsFrozen) continue;
+                if (item == null || !item.HasBeenDropped || item.IsFrozen || item.IsStoneBlocker) continue;
                 if (item.TierIndex < minTier)
                 {
                     minTier = item.TierIndex;
@@ -299,7 +299,11 @@ namespace CosmosMerge.Gameplay
                     {
                         if (target != null)
                         {
+                            bool wasFrozen = target.IsFrozen;
+                            bool wasStone = target.IsStoneBlocker;
                             target.SetFrozen(false);
+                            if (wasFrozen) gm.NotifyFrozenOrbThawed();
+                            if (wasStone) gm.AddScore(25);
                             gm.RemoveItem(target);
                             Destroy(target.gameObject);
                         }
@@ -310,7 +314,11 @@ namespace CosmosMerge.Gameplay
                 }
                 else
                 {
+                    bool wasFrozen = target.IsFrozen;
+                    bool wasStone = target.IsStoneBlocker;
                     target.SetFrozen(false);
+                    if (wasFrozen) gm.NotifyFrozenOrbThawed();
+                    if (wasStone) gm.AddScore(25);
                     gm.RemoveItem(target);
                     Destroy(target.gameObject);
                 }

@@ -57,6 +57,8 @@ namespace CosmosMerge.Core
         public bool HasUsedReviveThisRun { get; private set; }
         public int DropsUsed { get; private set; }
         public int LevelTargetsReached { get; private set; }
+        public int SecondaryTargetsReached { get; private set; }
+        public int FrozenOrbsMelted { get; private set; }
         public int LastEarnedStars { get; private set; }
         public float BaseJarHalfWidth { get; private set; } = 2.35f;
 
@@ -65,6 +67,11 @@ namespace CosmosMerge.Core
             : -1;
         public float LevelTimeRemaining { get; private set; }
         public bool HasActiveTimer => Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.timeLimitSeconds > 0.1f;
+        public float ActiveLateralWaveForce => (Mode == GameMode.AdventureLevel && ActiveLevel != null) ? ActiveLevel.lateralWaveForce : 0f;
+        public bool HasEmergencyBoosterAvailable =>
+            Mode == GameMode.AdventureLevel && State == GameState.Playing && ActiveLevel != null &&
+            ((ActiveLevel.maxDrops > 0 && DropsRemaining > 0 && DropsRemaining <= 3) ||
+             (HasActiveTimer && LevelTimeRemaining > 0f && LevelTimeRemaining <= 15f));
         public bool EndedByTimeout { get; private set; }
         public bool IsFeverActive => Time.time < _feverUntilTime;
         public float FeverTimeRemaining => Mathf.Max(0f, _feverUntilTime - Time.time);
@@ -85,6 +92,7 @@ namespace CosmosMerge.Core
         public event Action<float> OnTimerChanged;
         public event Action OnFirstDropCompleted;
         public event Action<bool> OnFeverChanged;
+        public event Action<int, bool> OnComboChanged; // comboCount, isFeverActive
 
         private float _lastMergeTime = -10f;
         private float _lastDropTime = -10f;
@@ -132,6 +140,12 @@ namespace CosmosMerge.Core
                 _wasFeverActive = feverNow;
                 SpaceAtmosphereController.Instance?.SetFeverMode(feverNow);
                 OnFeverChanged?.Invoke(feverNow);
+                OnComboChanged?.Invoke(ComboCount, feverNow);
+            }
+            if (!feverNow && ComboCount > 0 && Time.time - _lastMergeTime > 1.55f)
+            {
+                ComboCount = 0;
+                OnComboChanged?.Invoke(0, false);
             }
 
             if (HasActiveTimer && LevelTimeRemaining > 0f)
@@ -255,6 +269,8 @@ namespace CosmosMerge.Core
             ComboCount = 0;
             DropsUsed = 0;
             LevelTargetsReached = 0;
+            SecondaryTargetsReached = 0;
+            FrozenOrbsMelted = 0;
             LastEarnedStars = 0;
             _waitingOutOfMovesCheck = false;
             EndedByTimeout = false;
@@ -264,6 +280,7 @@ namespace CosmosMerge.Core
             SpaceAtmosphereController.Instance?.SetFeverMode(false);
             SpaceAtmosphereController.Instance?.ApplyThemeMood(ActiveTheme != null ? ActiveTheme.themeId : "planets");
             OnFeverChanged?.Invoke(false);
+            OnComboChanged?.Invoke(0, false);
             LevelTimeRemaining = HasActiveTimer ? ActiveLevel.timeLimitSeconds : 0f;
             HasUsedReviveThisRun = false;
             Time.timeScale = 1f;
@@ -301,11 +318,54 @@ namespace CosmosMerge.Core
                 }
             }
 
-            if (lvl.hasFrozenOrb)
+            int iceCount = lvl.frozenOrbCount > 0 ? lvl.frozenOrbCount : (lvl.hasFrozenOrb ? 1 : 0);
+            for (int i = 0; i < iceCount; i++)
             {
-                var frozen = SpawnItem(2, new Vector3(0f, jarBottomY + 1.38f, 0f), isDropped: true);
+                float frac = iceCount == 1 ? 0f : Mathf.Lerp(-0.62f, 0.62f, i / (float)(iceCount - 1));
+                float x = frac * (jarHalfWidth - 0.55f);
+                float y = jarBottomY + 1.15f + (i % 2) * 0.58f;
+                int iceTier = Mathf.Clamp(1 + (i % 2), 0, 3);
+                var frozen = SpawnItem(iceTier, new Vector3(x, y, 0f), isDropped: true);
                 frozen.SetFrozen(true);
             }
+
+            for (int i = 0; i < lvl.stoneBlockerCount; i++)
+            {
+                float frac = lvl.stoneBlockerCount == 1 ? 0f : Mathf.Lerp(-0.62f, 0.62f, i / (float)(lvl.stoneBlockerCount - 1));
+                float x = frac * (jarHalfWidth - 0.58f);
+                float y = jarBottomY + 1.72f + (i % 2) * 0.48f;
+                var blocker = SpawnItem(3, new Vector3(x, y, 0f), isDropped: true);
+                blocker.SetStoneBlocker(2);
+            }
+        }
+
+        public bool TryEmergencyExtension()
+        {
+            if (!HasEmergencyBoosterAvailable) return false;
+            if (HasActiveTimer)
+            {
+                LevelTimeRemaining += 20f;
+                _lastTickSecond = -1;
+                OnTimerChanged?.Invoke(LevelTimeRemaining);
+            }
+            if (ActiveLevel != null && ActiveLevel.maxDrops > 0)
+            {
+                DropsUsed = Mathf.Max(0, DropsUsed - 5);
+                _waitingOutOfMovesCheck = false;
+                OnLevelProgressChanged?.Invoke();
+            }
+
+            AudioManager.Instance?.PlayDiscoverySting();
+            vfxController?.PlayBurst(new Vector3(0f, dropSpawnY, 0f), Palette.SuccessMint, 14, 1.0f);
+            return true;
+        }
+
+        public void NotifyFrozenOrbThawed()
+        {
+            if (State != GameState.Playing) return;
+            FrozenOrbsMelted++;
+            OnLevelProgressChanged?.Invoke();
+            EvaluateLevelObjective(-1);
         }
 
         private void ApplyJarScale(float widthScale, float bounciness)
@@ -460,7 +520,8 @@ namespace CosmosMerge.Core
         {
             var tier = ActiveTheme.GetTier(tierIndex);
             var item = CreateOrInstantiateItem(worldPos);
-            item.Initialize(ActiveTheme.themeId, tier, _orbPhysicsMaterial, isDropped);
+            float grav = (Mode == GameMode.AdventureLevel && ActiveLevel != null) ? ActiveLevel.orbGravityScale : 1.45f;
+            item.Initialize(ActiveTheme.themeId, tier, _orbPhysicsMaterial, isDropped, grav);
             _activeItems.Add(item);
             return item;
         }
@@ -468,6 +529,7 @@ namespace CosmosMerge.Core
         public void HandleMerge(MergeItem a, MergeItem b)
         {
             if (State != GameState.Playing || a == null || b == null) return;
+            if (a.IsStoneBlocker || b.IsStoneBlocker) return;
             if (a.TierIndex != b.TierIndex) return;
 
             int currentTier = a.TierIndex;
@@ -498,6 +560,7 @@ namespace CosmosMerge.Core
                     vfxController?.PlayCosmicFeverBanner(midPoint);
                 }
             }
+            OnComboChanged?.Invoke(ComboCount, IsFeverActive);
 
             int nextTierIndex = currentTier + 1;
             if (nextTierIndex <= ActiveTheme.MaxTierIndex)
@@ -522,19 +585,7 @@ namespace CosmosMerge.Core
                 AudioManager.Instance?.PlayMergePop(nextTierIndex, ComboCount);
                 AchievementsAndLeaderboardService.Instance?.RecordMerge(ActiveTheme.themeId, nextTierIndex, ComboCount);
 
-                // Thaw any nearby frozen cryo orb within blast radius
-                bool brokeIce = false;
-                for (int i = 0; i < _activeItems.Count; i++)
-                {
-                    var item = _activeItems[i];
-                    if (item != null && item.IsFrozen && Vector3.Distance(item.transform.position, midPoint) < 2.25f)
-                    {
-                        item.SetFrozen(false);
-                        vfxController?.PlayBurst(item.transform.position, Palette.IceBlue, 14, 0.9f);
-                        brokeIce = true;
-                    }
-                }
-                if (brokeIce) AudioManager.Instance?.PlayIceBreak();
+                ApplyMergeShockwaves(midPoint);
 
                 // EdTech Discovery Toast when first reached in session or lifetime
                 if (_sessionDiscovered.Add(nextTierIndex))
@@ -546,34 +597,104 @@ namespace CosmosMerge.Core
                         AudioManager.Instance?.PlayDiscoverySting();
                 }
 
-                // Check Adventure Level Goal completion
-                if (Mode == GameMode.AdventureLevel && ActiveLevel != null && nextTierIndex == ActiveLevel.targetTierIndex)
-                {
-                    LevelTargetsReached++;
-                    OnLevelProgressChanged?.Invoke();
-                    if (LevelTargetsReached >= ActiveLevel.targetCount)
-                        CompleteActiveLevel();
-                }
+                EvaluateLevelObjective(nextTierIndex);
             }
             else
             {
                 // Max tier + max tier vanishes with mega bonus!
                 var maxTier = ActiveTheme.GetTier(currentTier);
-                int megaPts = maxTier.scoreValue * 2;
+                int megaPts = maxTier.scoreValue * 2 * (IsFeverActive ? 2 : 1);
                 AddScore(megaPts);
                 vfxController?.PlayBurst(midPoint, Palette.AccentGold, 32, 1.85f);
-                vfxController?.PlayFloatingScore(midPoint, megaPts, ComboCount);
+                vfxController?.PlayFloatingScore(midPoint, megaPts, ComboCount, IsFeverActive);
                 vfxController?.ShakeCamera(0.16f, 0.28f);
                 AudioManager.Instance?.PlayDiscoverySting();
+                ApplyMergeShockwaves(midPoint);
+                EvaluateLevelObjective(currentTier);
+            }
+        }
 
-                if (Mode == GameMode.AdventureLevel && ActiveLevel != null && currentTier == ActiveLevel.targetTierIndex)
+        private void ApplyMergeShockwaves(Vector3 midPoint)
+        {
+            bool brokeIce = false;
+            bool crackedStone = false;
+            for (int i = _activeItems.Count - 1; i >= 0; i--)
+            {
+                var item = _activeItems[i];
+                if (item == null) continue;
+                float dist = Vector3.Distance(item.transform.position, midPoint);
+
+                if (item.IsFrozen && dist < 2.25f)
                 {
-                    LevelTargetsReached++;
-                    OnLevelProgressChanged?.Invoke();
-                    if (LevelTargetsReached >= ActiveLevel.targetCount)
-                        CompleteActiveLevel();
+                    item.SetFrozen(false);
+                    FrozenOrbsMelted++;
+                    vfxController?.PlayBurst(item.transform.position, Palette.IceBlue, 14, 0.9f);
+                    brokeIce = true;
+                }
+                else if (item.IsStoneBlocker && dist < 2.35f)
+                {
+                    crackedStone = true;
+                    if (item.DamageStoneBlocker(1))
+                    {
+                        Vector3 pos = item.transform.position;
+                        vfxController?.PlayBurst(pos, Palette.WarnAmber, 18, 1.1f);
+                        AddScore(25);
+                        RemoveItem(item);
+                        Destroy(item.gameObject);
+                    }
                 }
             }
+
+            if (brokeIce || crackedStone)
+                AudioManager.Instance?.PlayIceBreak();
+            if (brokeIce)
+                OnLevelProgressChanged?.Invoke();
+        }
+
+        private void EvaluateLevelObjective(int reachedTierIndex)
+        {
+            if (Mode != GameMode.AdventureLevel || ActiveLevel == null || State != GameState.Playing)
+                return;
+
+            bool progressChanged = false;
+            bool won = false;
+
+            if (ActiveLevel.objectiveKind == ObjectiveKind.MeltCryoIce)
+            {
+                int remainingFrozen = 0;
+                for (int i = 0; i < _activeItems.Count; i++)
+                {
+                    if (_activeItems[i] != null && _activeItems[i].IsFrozen)
+                        remainingFrozen++;
+                }
+                LevelTargetsReached = Mathf.Min(ActiveLevel.targetCount, FrozenOrbsMelted);
+                progressChanged = true;
+                won = FrozenOrbsMelted >= ActiveLevel.targetCount || remainingFrozen == 0;
+            }
+            else
+            {
+                if (reachedTierIndex >= 0 && reachedTierIndex == ActiveLevel.targetTierIndex)
+                {
+                    LevelTargetsReached++;
+                    progressChanged = true;
+                }
+                if (ActiveLevel.objectiveKind == ObjectiveKind.DualTarget &&
+                    reachedTierIndex >= 0 && reachedTierIndex == ActiveLevel.secondaryTierIndex)
+                {
+                    SecondaryTargetsReached++;
+                    progressChanged = true;
+                }
+
+                bool primaryDone = LevelTargetsReached >= ActiveLevel.targetCount;
+                bool secondaryDone = ActiveLevel.objectiveKind != ObjectiveKind.DualTarget ||
+                                     SecondaryTargetsReached >= ActiveLevel.secondaryTargetCount;
+                won = primaryDone && secondaryDone;
+            }
+
+            if (progressChanged)
+                OnLevelProgressChanged?.Invoke();
+            if (won)
+                CompleteActiveLevel();
         }
 
         private void CompleteActiveLevel()

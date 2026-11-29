@@ -31,6 +31,7 @@ namespace CosmosMerge.Core
         // Legacy fields preserved only for backward JsonUtility compatibility
         public int shakeCharges = 2;
         public int popCharges = 2;
+        public int claimedStarChests;
     }
 
     /// <summary>
@@ -186,6 +187,31 @@ namespace CosmosMerge.Core
             int idx = levelNumber - 1;
             if (idx < 0 || idx >= Data.levelStars.Count) return 0;
             return Data.levelStars[idx];
+        }
+
+        public const int StarsPerMilestoneChest = 10;
+        public const int StarChestCoinReward = 150;
+
+        public int GetTotalCampaignStars()
+        {
+            if (Data.levelStars == null) return 0;
+            int total = 0;
+            for (int i = 0; i < Data.levelStars.Count; i++)
+                total += Mathf.Clamp(Data.levelStars[i], 0, 3);
+            return total;
+        }
+
+        public int NextChestStarTarget() => (Data.claimedStarChests + 1) * StarsPerMilestoneChest;
+
+        public bool CanClaimStarChest() => GetTotalCampaignStars() >= NextChestStarTarget();
+
+        public int ClaimStarChest()
+        {
+            if (!CanClaimStarChest()) return 0;
+            Data.claimedStarChests++;
+            Data.coins += StarChestCoinReward;
+            SaveLocal(alsoSyncCloud: true);
+            return StarChestCoinReward;
         }
 
         public void RecordLevelWin(int levelNumber, int starsEarned, int coinReward)

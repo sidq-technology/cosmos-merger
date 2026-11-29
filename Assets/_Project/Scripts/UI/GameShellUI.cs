@@ -44,6 +44,9 @@ namespace CosmosMerge.UI
         private TextMeshProUGUI _dailyBtnLabel;
         private GameObject _dailyAlertDot;
         private UnityEngine.UI.Button _dailyBtn;
+        private UnityEngine.UI.Button _starChestBtn;
+        private TextMeshProUGUI _starChestLabel;
+        private GameObject _starChestDot;
         private readonly List<RectTransform> _floatingOrbs = new List<RectTransform>();
         private readonly List<Vector2> _floatingBasePos = new List<Vector2>();
         private readonly List<float> _floatingPokeTimer = new List<float>();
@@ -52,6 +55,7 @@ namespace CosmosMerge.UI
         // HUD refs
         private UnityEngine.UI.Image _hudLvlStarImg;
         private UnityEngine.UI.Image _hudEndlessInfImg;
+        private UnityEngine.UI.Image _hudModeIcon;
         private TextMeshProUGUI _hudPrimaryLabel;
         private TextMeshProUGUI _hudPrimaryValue;
         private TextMeshProUGUI _hudGoalLabel;
@@ -63,6 +67,9 @@ namespace CosmosMerge.UI
         private UnityEngine.UI.Image _hudBannerGoalIcon;
         private TextMeshProUGUI _hudBannerGoalText;
         private GameObject _hudFeverBadge;
+        private readonly UnityEngine.UI.Image[] _feverSegments = new UnityEngine.UI.Image[3];
+        private GameObject _emergencyBtnGo;
+        private TextMeshProUGUI _emergencyBtnLabel;
         private CanvasGroup _evoBarGroup;
         private float _evoWakeUntilTime;
         private RectTransform _evoInspectPill;
@@ -179,6 +186,7 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTimerChanged += HandleTimerChanged;
                 GameManager.Instance.OnFirstDropCompleted += HandleFirstDropCompleted;
                 GameManager.Instance.OnFeverChanged += HandleFeverChanged;
+                GameManager.Instance.OnComboChanged += HandleComboChanged;
             }
             if (SaveService.Instance != null)
                 SaveService.Instance.OnDataChanged += RefreshStaticLabels;
@@ -200,6 +208,7 @@ namespace CosmosMerge.UI
                 GameManager.Instance.OnTimerChanged -= HandleTimerChanged;
                 GameManager.Instance.OnFirstDropCompleted -= HandleFirstDropCompleted;
                 GameManager.Instance.OnFeverChanged -= HandleFeverChanged;
+                GameManager.Instance.OnComboChanged -= HandleComboChanged;
             }
             if (SaveService.Instance != null)
                 SaveService.Instance.OnDataChanged -= RefreshStaticLabels;
@@ -315,14 +324,14 @@ namespace CosmosMerge.UI
 
             // Coin icon + amount
             UiKit.CreateIconImage(topUtility, "CoinIcon", SpriteFactory.GetCoinIcon(),
-                new Vector2(-380f, 0f), new Vector2(52f, 52f), Color.white);
+                new Vector2(-405f, 0f), new Vector2(50f, 50f), Color.white);
             _homeCoinsText = UiKit.CreateTmp(topUtility, "HomeCoins", "300", 34f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(-290f, 0f), new Vector2(140f, 50f), TextAlignmentOptions.Left);
+                new Vector2(-315f, 0f), new Vector2(130f, 50f), TextAlignmentOptions.Left);
 
             // Daily bonus — gift icon button + pulsing notification dot
             var dailySlot = UiKit.CreateNeonBorderPanel(topUtility, "DailyBonusSlot", new Vector2(0.5f, 0.5f),
                 new Vector2(106f, 82f), Palette.SuccessMint, Palette.SuccessMint, 22);
-            dailySlot.anchoredPosition = new Vector2(-100f, 0f);
+            dailySlot.anchoredPosition = new Vector2(-135f, 0f);
             _dailyBtn = dailySlot.gameObject.AddComponent<UnityEngine.UI.Button>();
             _dailyBtn.targetGraphic = dailySlot.GetComponent<UnityEngine.UI.Image>();
             _dailyBtn.onClick.AddListener(OnClaimDailyPressed);
@@ -334,10 +343,26 @@ namespace CosmosMerge.UI
                 new Vector2(42f, 30f), new Vector2(20f, 20f));
             _dailyAlertDot = dotImg.gameObject;
 
+            // Star Milestone Chest — claim +150 coins every 10 Adventure Stars
+            var chestSlot = UiKit.CreateNeonBorderPanel(topUtility, "StarChestSlot", new Vector2(0.5f, 0.5f),
+                new Vector2(124f, 82f), Palette.UiPanelElevated, Palette.AccentGold, 22);
+            chestSlot.anchoredPosition = new Vector2(20f, 0f);
+            _starChestBtn = chestSlot.gameObject.AddComponent<UnityEngine.UI.Button>();
+            _starChestBtn.targetGraphic = chestSlot.GetComponent<UnityEngine.UI.Image>();
+            _starChestBtn.onClick.AddListener(OnClaimStarChestPressed);
+            UiKit.CreateIconImage(chestSlot, "ChestIcon", SpriteFactory.GetChestIcon(),
+                new Vector2(0f, 13f), new Vector2(38f, 38f));
+            _starChestLabel = UiKit.CreateTmp(chestSlot, "ChestLbl", "0/10", 16f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, -23f), new Vector2(108f, 22f));
+            var chestDotImg = UiKit.CreateIconImage(chestSlot, "ChestAlertDot", SpriteFactory.GetCircleSprite("chest_dot", Palette.SuccessMint, Palette.FeverGold),
+                new Vector2(48f, 30f), new Vector2(20f, 20f));
+            _starChestDot = chestDotImg.gameObject;
+            _starChestDot.SetActive(false);
+
             // VIP — crown icon button
             var vipSlot = UiKit.CreateNeonBorderPanel(topUtility, "HomeVipSlot", new Vector2(0.5f, 0.5f),
                 new Vector2(106f, 82f), Palette.VipPurple, Palette.VipPurple, 22);
-            vipSlot.anchoredPosition = new Vector2(50f, 0f);
+            vipSlot.anchoredPosition = new Vector2(175f, 0f);
             var vipBtn = vipSlot.gameObject.AddComponent<UnityEngine.UI.Button>();
             vipBtn.targetGraphic = vipSlot.GetComponent<UnityEngine.UI.Image>();
             vipBtn.onClick.AddListener(OpenVipModal);
@@ -346,26 +371,10 @@ namespace CosmosMerge.UI
             UiKit.CreateTmp(vipSlot, "VipLbl", "VIP", 17f, FontStyles.Bold, Palette.UiTextPrimary,
                 new Vector2(0f, -23f), new Vector2(80f, 22f));
 
-            // Audio/Settings — speaker icon button
-            var audioSlot = UiKit.CreateNeonBorderPanel(topUtility, "HomeAudioSlot", new Vector2(0.5f, 0.5f),
-                new Vector2(106f, 82f), Palette.UiPanelElevated, Palette.UiBorder, 22);
-            audioSlot.anchoredPosition = new Vector2(200f, 0f);
-            var audioBtn = audioSlot.gameObject.AddComponent<UnityEngine.UI.Button>();
-            audioBtn.targetGraphic = audioSlot.GetComponent<UnityEngine.UI.Image>();
-            audioBtn.onClick.AddListener(() =>
-            {
-                AudioManager.Instance?.PlayUiClick();
-                _pausePanel.gameObject.SetActive(true);
-            });
-            UiKit.CreateIconImage(audioSlot, "SpeakerIcon", SpriteFactory.GetSpeakerIcon(),
-                new Vector2(0f, 10f), new Vector2(42f, 42f));
-            UiKit.CreateTmp(audioSlot, "AudioLbl", "AUDIO", 15f, FontStyles.Bold, Palette.UiTextMuted,
-                new Vector2(0f, -23f), new Vector2(80f, 22f));
-
-            // Settings gear — small icon on far right
+            // Audio & Settings gear button on far right
             var settingsSlot = UiKit.CreateNeonBorderPanel(topUtility, "HomeSettingsSlot", new Vector2(0.5f, 0.5f),
-                new Vector2(84f, 82f), Palette.UiPanelElevated, Palette.NeonCyan, 22);
-            settingsSlot.anchoredPosition = new Vector2(360f, 0f);
+                new Vector2(106f, 82f), Palette.UiPanelElevated, Palette.NeonCyan, 22);
+            settingsSlot.anchoredPosition = new Vector2(335f, 0f);
             var settingsBtn = settingsSlot.gameObject.AddComponent<UnityEngine.UI.Button>();
             settingsBtn.targetGraphic = settingsSlot.GetComponent<UnityEngine.UI.Image>();
             settingsBtn.onClick.AddListener(() =>
@@ -374,7 +383,9 @@ namespace CosmosMerge.UI
                 _pausePanel.gameObject.SetActive(true);
             });
             UiKit.CreateIconImage(settingsSlot, "GearIcon", SpriteFactory.GetGearIconSprite(),
-                new Vector2(0f, 0f), new Vector2(44f, 44f), Palette.NeonCyan);
+                new Vector2(0f, 10f), new Vector2(42f, 42f), Palette.NeonCyan);
+            UiKit.CreateTmp(settingsSlot, "SettingsLbl", "AUDIO", 15f, FontStyles.Bold, Palette.UiTextMuted,
+                new Vector2(0f, -23f), new Vector2(84f, 22f));
 
             // Welcome Title & Tagline
             UiKit.CreateTmp(panel, "WelcomeKicker", "WELCOME EXPLORER", 26f, FontStyles.Bold, Palette.NeonCyan,
@@ -504,20 +515,32 @@ namespace CosmosMerge.UI
             _hudGoalValue = UiKit.CreateTmp(scoreCrest, "GoalVal", "0/1", 18f, FontStyles.Bold, Palette.SuccessMint,
                 new Vector2(102f, -16f), new Vector2(90f, 22f));
 
-            var feverPill = UiKit.CreateRoundedPanel(scoreCrest, "FeverBadge", new Vector2(0.5f, 0.5f), new Vector2(138f, 28f), Palette.FeverPink, 14);
-            feverPill.anchoredPosition = new Vector2(0f, -42f);
-            UiKit.CreateTmp(feverPill, "FeverTxt", "2X FEVER!", 18f, FontStyles.Bold, Palette.SpaceDeep, Vector2.zero, new Vector2(132f, 24f));
+            // Combo -> Cosmic Fever 3-segment meter + 2X badge (cleanly below gold border)
+            var feverGauge = UiKit.CreateRoundedPanel(scoreCrest, "FeverGaugeBar", new Vector2(0.5f, 0.5f), new Vector2(144f, 12f), Palette.SpaceDeep, 6);
+            feverGauge.anchoredPosition = new Vector2(0f, -47f);
+            float[] segX = { -44f, 0f, 44f };
+            for (int s = 0; s < 3; s++)
+            {
+                var seg = UiKit.CreateRoundedPanel(feverGauge, $"FeverSeg_{s}", new Vector2(0.5f, 0.5f), new Vector2(40f, 8f),
+                    new Color(1f, 1f, 1f, 0.14f), 4);
+                seg.anchoredPosition = new Vector2(segX[s], 0f);
+                _feverSegments[s] = seg.GetComponent<UnityEngine.UI.Image>();
+            }
+
+            var feverPill = UiKit.CreateRoundedPanel(scoreCrest, "FeverBadge", new Vector2(0.5f, 0.5f), new Vector2(142f, 28f), Palette.FeverPink, 14);
+            feverPill.anchoredPosition = new Vector2(0f, -47f);
+            UiKit.CreateTmp(feverPill, "FeverTxt", "2X FEVER!", 18f, FontStyles.Bold, Palette.SpaceDeep, Vector2.zero, new Vector2(134f, 24f));
             _hudFeverBadge = feverPill.gameObject;
             _hudFeverBadge.SetActive(false);
 
-            // Right: Timer pill with clock icon
+            // Right: Context-Aware Mode Pill (Timer Countdown OR Remaining Drops OR Relaxed/Endless)
             var timerPill = UiKit.CreateNeonBorderPanel(topBar, "TimerPill", new Vector2(0.5f, 0.5f),
                 new Vector2(226f, 76f), Palette.UiPanelElevated, Palette.NeonMagenta, 20);
             timerPill.anchoredPosition = new Vector2(122f, 0f);
-            UiKit.CreateIconImage(timerPill, "TimerClockIcon", SpriteFactory.GetClockIcon(),
+            _hudModeIcon = UiKit.CreateIconImage(timerPill, "TimerClockIcon", SpriteFactory.GetClockIcon(),
                 new Vector2(-74f, 0f), new Vector2(32f, 32f), Palette.NeonCyan);
-            _hudTimerText = UiKit.CreateTmp(timerPill, "HudTimer", "RELAXED", 25f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(18f, 0f), new Vector2(150f, 44f));
+            _hudTimerText = UiKit.CreateTmp(timerPill, "HudTimer", "RELAXED", 24f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(20f, 0f), new Vector2(150f, 44f));
             _hudCoinsText = UiKit.CreateTmp(timerPill, "HudCoins", "", 1f, FontStyles.Bold, Palette.AccentGold,
                 new Vector2(0f, -40f), new Vector2(1f, 1f));
 
@@ -602,11 +625,23 @@ namespace CosmosMerge.UI
                     new Vector2(qX[i], 0f), new Vector2(qSize[i], qSize[i]));
             }
 
-            // Goal icon + concise progress ("0/1" or "BEST 1200")
+            // Emergency Rescue Booster Pill (shows in queue gap only when Drops <= 3 or Rush Timer <= 15s)
+            var emergPill = UiKit.CreateNeonBorderPanel(queueBar, "EmergencyBoostBtn", new Vector2(0.5f, 0.5f),
+                new Vector2(174f, 58f), Palette.SuccessMint, Palette.FeverGold, 20);
+            emergPill.anchoredPosition = new Vector2(-56f, 0f);
+            var emergBtn = emergPill.gameObject.AddComponent<UnityEngine.UI.Button>();
+            emergBtn.targetGraphic = emergPill.GetComponent<UnityEngine.UI.Image>();
+            emergBtn.onClick.AddListener(OnEmergencyBoosterPressed);
+            _emergencyBtnLabel = UiKit.CreateTmp(emergPill, "EmergTxt", "+5 DROPS", 20f, FontStyles.Bold, Palette.SpaceDeep,
+                Vector2.zero, new Vector2(160f, 46f));
+            _emergencyBtnGo = emergPill.gameObject;
+            _emergencyBtnGo.SetActive(false);
+
+            // Goal icon + concise progress ("0/1", "1/1 • 1/2", or "BEST 1200")
             _hudBannerGoalIcon = UiKit.CreateIconImage(queueBar, "BannerGoalIcon", SpriteFactory.GetStarSprite(),
                 new Vector2(78f, 0f), new Vector2(64f, 64f));
-            _hudBannerGoalText = UiKit.CreateTmp(queueBar, "BannerGoalTxt", "0/1", 32f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(248f, 0f), new Vector2(240f, 56f), TextAlignmentOptions.Left);
+            _hudBannerGoalText = UiKit.CreateTmp(queueBar, "BannerGoalTxt", "0/1", 30f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(248f, 0f), new Vector2(256f, 56f), TextAlignmentOptions.Left);
 
             // 4. Bottom: compact Gear icon button (clean gameplay)
             var gearCircle = UiKit.CreateNeonBorderPanel(panel, "BottomSettingsBtn", new Vector2(1f, 0f),
@@ -936,7 +971,7 @@ namespace CosmosMerge.UI
             UiKit.CreateTmp(card, "VipPerks",
                 "- Zero Forced Ads (Interrupt-Free Play)\n" +
                 "- Unlimited Power-Ups (No Coin Cost!)\n" +
-                "- All 20 Adventure Levels & Worlds Unlocked\n" +
+                "- All 30 Adventure Levels & Worlds Unlocked\n" +
                 "- Instant Revive Without Ads",
                 28f, FontStyles.Normal, Palette.UiTextPrimary,
                 new Vector2(0f, 95f), new Vector2(740f, 260f));
@@ -1109,6 +1144,25 @@ namespace CosmosMerge.UI
         {
             if (_hudFeverBadge != null)
                 _hudFeverBadge.SetActive(active);
+            var gm = GameManager.Instance;
+            HandleComboChanged(gm != null ? gm.ComboCount : 0, active);
+        }
+
+        private void HandleComboChanged(int comboCount, bool feverActive)
+        {
+            for (int i = 0; i < _feverSegments.Length; i++)
+            {
+                if (_feverSegments[i] == null) continue;
+                bool lit = feverActive || comboCount >= (i + 1);
+                if (!lit)
+                    _feverSegments[i].color = new Color(1f, 1f, 1f, 0.14f);
+                else if (feverActive)
+                    _feverSegments[i].color = Palette.FeverGold;
+                else if (comboCount >= 2)
+                    _feverSegments[i].color = Palette.WarnAmber;
+                else
+                    _feverSegments[i].color = Palette.NeonCyan;
+            }
         }
 
         private void OnSwapQueuePressed()
@@ -1133,18 +1187,38 @@ namespace CosmosMerge.UI
         {
             if (_hudTimerText == null) return;
             var gm = GameManager.Instance;
-            if (gm == null || !gm.HasActiveTimer)
+            if (gm == null) return;
+
+            if (gm.HasActiveTimer)
             {
-                _hudTimerText.text = gm != null && gm.Mode == GameMode.Endless ? "ENDLESS" : "RELAXED";
+                if (_hudModeIcon != null) _hudModeIcon.sprite = SpriteFactory.GetClockIcon();
+                int totalSec = Mathf.CeilToInt(secondsRemaining);
+                int mins = totalSec / 60;
+                int secs = totalSec % 60;
+                _hudTimerText.text = $"{mins:00}:{secs:00}";
+                _hudTimerText.color = totalSec <= 10 ? Palette.DangerRed : (totalSec <= 25 ? Palette.WarnAmber : Palette.SuccessMint);
+                if (_hudModeIcon != null) _hudModeIcon.color = _hudTimerText.color;
+            }
+            else if (gm.Mode == GameMode.AdventureLevel && gm.DropsRemaining >= 0)
+            {
+                if (_hudModeIcon != null) _hudModeIcon.sprite = SpriteFactory.GetDropOrbIcon();
+                int left = gm.DropsRemaining;
+                _hudTimerText.text = $"{left} DROPS";
+                _hudTimerText.color = left <= 3 ? Palette.DangerRed : (left <= 6 ? Palette.WarnAmber : Palette.NeonCyan);
+                if (_hudModeIcon != null) _hudModeIcon.color = _hudTimerText.color;
+            }
+            else
+            {
+                if (_hudModeIcon != null)
+                {
+                    _hudModeIcon.sprite = SpriteFactory.GetClockIcon();
+                    _hudModeIcon.color = Palette.NeonCyan;
+                }
+                _hudTimerText.text = gm.Mode == GameMode.Endless ? "ENDLESS" : "RELAXED";
                 _hudTimerText.color = Palette.NeonCyan;
-                return;
             }
 
-            int totalSec = Mathf.CeilToInt(secondsRemaining);
-            int mins = totalSec / 60;
-            int secs = totalSec % 60;
-            _hudTimerText.text = $"{mins:00}:{secs:00}";
-            _hudTimerText.color = totalSec <= 10 ? Palette.DangerRed : (totalSec <= 25 ? Palette.WarnAmber : Palette.SuccessMint);
+            RefreshEmergencyBoosterButton();
         }
 
         private void HandleLevelProgressChanged()
@@ -1154,19 +1228,50 @@ namespace CosmosMerge.UI
 
             if (gm.Mode == GameMode.AdventureLevel && gm.ActiveLevel != null)
             {
+                var lvl = gm.ActiveLevel;
                 if (_hudLvlStarImg != null) _hudLvlStarImg.gameObject.SetActive(true);
                 if (_hudEndlessInfImg != null) _hudEndlessInfImg.gameObject.SetActive(false);
-                _hudPrimaryLabel.text = gm.ActiveLevel.levelNumber.ToString();
+                _hudPrimaryLabel.text = lvl.levelNumber.ToString();
                 _hudGoalLabel.text = "";
-                var tier = gm.ActiveTheme.GetTier(gm.ActiveLevel.targetTierIndex);
-                _hudGoalValue.text = $"{gm.LevelTargetsReached}/{gm.ActiveLevel.targetCount}";
-                _hudGoalIcon.sprite = SpriteFactory.GetTierSprite(gm.ActiveTheme.themeId, tier);
-                _hudGoalIcon.color = Color.white;
-                _hudDropsText.text = "";
 
-                if (_hudBannerGoalIcon != null) _hudBannerGoalIcon.sprite = _hudGoalIcon.sprite;
-                if (_hudBannerGoalText != null)
-                    _hudBannerGoalText.text = $"{gm.LevelTargetsReached}/{gm.ActiveLevel.targetCount}";
+                if (lvl.objectiveKind == ObjectiveKind.MeltCryoIce)
+                {
+                    var iceSp = SpriteFactory.GetIceCrystalIcon();
+                    _hudGoalIcon.sprite = iceSp;
+                    _hudGoalIcon.color = Palette.IceBlue;
+                    _hudGoalValue.text = $"{gm.LevelTargetsReached}/{lvl.targetCount}";
+                    if (_hudBannerGoalIcon != null)
+                    {
+                        _hudBannerGoalIcon.sprite = iceSp;
+                        _hudBannerGoalIcon.color = Palette.IceBlue;
+                    }
+                    if (_hudBannerGoalText != null)
+                        _hudBannerGoalText.text = $"ICE {gm.LevelTargetsReached}/{lvl.targetCount}";
+                }
+                else
+                {
+                    var tier = gm.ActiveTheme.GetTier(lvl.targetTierIndex);
+                    Sprite sp = SpriteFactory.GetTierSprite(gm.ActiveTheme.themeId, tier);
+                    _hudGoalIcon.sprite = sp;
+                    _hudGoalIcon.color = Color.white;
+                    bool dual = lvl.objectiveKind == ObjectiveKind.DualTarget && lvl.secondaryTierIndex >= 0;
+                    _hudGoalValue.text = dual
+                        ? $"{gm.LevelTargetsReached}/{lvl.targetCount}+"
+                        : $"{gm.LevelTargetsReached}/{lvl.targetCount}";
+
+                    if (_hudBannerGoalIcon != null)
+                    {
+                        _hudBannerGoalIcon.sprite = sp;
+                        _hudBannerGoalIcon.color = Color.white;
+                    }
+                    if (_hudBannerGoalText != null)
+                    {
+                        _hudBannerGoalText.text = dual
+                            ? $"{gm.LevelTargetsReached}/{lvl.targetCount}  •  {gm.SecondaryTargetsReached}/{lvl.secondaryTargetCount}"
+                            : $"{gm.LevelTargetsReached}/{lvl.targetCount}";
+                    }
+                }
+                _hudDropsText.text = "";
             }
             else
             {
@@ -1183,6 +1288,7 @@ namespace CosmosMerge.UI
                 {
                     var topTier = gm.ActiveTheme.GetTier(gm.ActiveTheme.MaxTierIndex);
                     _hudBannerGoalIcon.sprite = SpriteFactory.GetTierSprite(gm.ActiveTheme.themeId, topTier);
+                    _hudBannerGoalIcon.color = Color.white;
                 }
                 if (_hudBannerGoalText != null)
                     _hudBannerGoalText.text = $"BEST {gm.BestScore}";
@@ -1192,6 +1298,46 @@ namespace CosmosMerge.UI
                 _bottomThemeLabel.text = "";
 
             HandleTimerChanged(gm.LevelTimeRemaining);
+        }
+
+        private void RefreshEmergencyBoosterButton()
+        {
+            if (_emergencyBtnGo == null || _emergencyBtnLabel == null) return;
+            var gm = GameManager.Instance;
+            bool show = gm != null && gm.HasEmergencyBoosterAvailable;
+            _emergencyBtnGo.SetActive(show);
+            if (!show) return;
+
+            var save = SaveService.Instance;
+            bool vip = save != null && save.Data.isVipActive;
+            int coins = save != null ? save.Data.coins : 0;
+            string actionTxt = gm.HasActiveTimer ? "+20s" : "+5 DROPS";
+            string costTxt = vip ? "VIP" : (coins >= 60 ? "60C" : "AD");
+            _emergencyBtnLabel.text = $"{actionTxt} ({costTxt})";
+        }
+
+        private void OnEmergencyBoosterPressed()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.HasEmergencyBoosterAvailable) return;
+            AudioManager.Instance?.PlayUiClick();
+
+            var save = SaveService.Instance;
+            if (save != null && (save.Data.isVipActive || save.SpendCoins(60)))
+            {
+                gm.TryEmergencyExtension();
+                RefreshStaticLabels();
+                return;
+            }
+
+            MonetizationCoordinator.Instance?.RequestRewarded("emergency_boost", granted =>
+            {
+                if (granted)
+                {
+                    gm.TryEmergencyExtension();
+                    RefreshStaticLabels();
+                }
+            });
         }
 
         private void HandleThemeChanged(ThemeConfig theme)
@@ -1327,6 +1473,24 @@ namespace CosmosMerge.UI
             }
         }
 
+        private void OnClaimStarChestPressed()
+        {
+            AudioManager.Instance?.PlayUiClick();
+            var save = SaveService.Instance;
+            if (save == null) return;
+            int claimed = save.ClaimStarChest();
+            if (claimed > 0)
+            {
+                AudioManager.Instance?.PlayDiscoverySting();
+                if (_toastRoutine != null) StopCoroutine(_toastRoutine);
+                _toastRoutine = StartCoroutine(ShowToastRoutine(
+                    SpriteFactory.GetChestIcon(),
+                    $"STAR CHEST OPENED (+{claimed} C)",
+                    "Every 10 Adventure Stars unlocks bonus cosmic Coins!"));
+                RefreshStaticLabels();
+            }
+        }
+
         private void OnRevivePressed()
         {
             AudioManager.Instance?.PlayUiClick();
@@ -1388,6 +1552,19 @@ namespace CosmosMerge.UI
                 _dailyBtnLabel.text = canDaily ? "+100" : "OK";
                 if (_dailyAlertDot != null) _dailyAlertDot.SetActive(canDaily);
             }
+
+            if (_starChestBtn != null && _starChestLabel != null && save != null)
+            {
+                int stars = save.GetTotalCampaignStars();
+                int target = save.NextChestStarTarget();
+                bool ready = save.CanClaimStarChest();
+                _starChestBtn.interactable = ready;
+                _starChestLabel.text = ready ? $"+{SaveService.StarChestCoinReward}!" : $"{stars}/{target}*";
+                _starChestLabel.color = ready ? Palette.SuccessMint : Palette.AccentGold;
+                if (_starChestDot != null) _starChestDot.SetActive(ready);
+            }
+
+            RefreshEmergencyBoosterButton();
 
             if (gm != null && gm.CampaignLevels.Count > 0)
             {
@@ -1522,6 +1699,11 @@ namespace CosmosMerge.UI
                     {
                         float ds = 0.88f + 0.24f * Mathf.Sin(t * 5.2f);
                         _dailyAlertDot.transform.localScale = new Vector3(ds, ds, 1f);
+                    }
+                    if (_starChestDot != null && _starChestDot.activeSelf)
+                    {
+                        float cs = 0.88f + 0.24f * Mathf.Sin(t * 5.2f + 1.2f);
+                        _starChestDot.transform.localScale = new Vector3(cs, cs, 1f);
                     }
 
                     for (int i = 0; i < _guideStepOrbs.Count; i++)

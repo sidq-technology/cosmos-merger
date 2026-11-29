@@ -109,10 +109,35 @@ namespace CosmosMerge.Tests
                 Assert.Greater(lvl.coinReward, 0);
                 Assert.GreaterOrEqual(lvl.targetTierIndex, 0);
                 Assert.LessOrEqual(lvl.targetTierIndex, 10);
-                if (i < 2)
-                    Assert.AreEqual(0f, lvl.timeLimitSeconds, 0.01f, "Level 1-2 stay timer-free");
+
+                if (lvl.playStyle == LevelPlayStyle.RelaxedOnboarding)
+                {
+                    Assert.AreEqual(0f, lvl.timeLimitSeconds, 0.01f, $"L{lvl.levelNumber} Relaxed must be timer-free");
+                    Assert.AreEqual(0, lvl.maxDrops, $"L{lvl.levelNumber} Relaxed must have unlimited drops");
+                }
+                else if (lvl.playStyle == LevelPlayStyle.TimerRush)
+                {
+                    Assert.AreEqual(0, lvl.maxDrops, $"L{lvl.levelNumber} TimerRush must have unlimited drops");
+                    Assert.GreaterOrEqual(lvl.timeLimitSeconds, 115f, $"L{lvl.levelNumber} TimerRush must have countdown");
+                }
+                else if (lvl.playStyle == LevelPlayStyle.BossFinale)
+                {
+                    Assert.AreEqual(0f, lvl.timeLimitSeconds, 0.01f, $"L{lvl.levelNumber} Boss uses drop limit, not timer");
+                    Assert.Greater(lvl.maxDrops, 50, $"L{lvl.levelNumber} Boss must have generous move limit");
+                    Assert.AreEqual(10, lvl.targetTierIndex, $"L{lvl.levelNumber} Boss targets top tier");
+                }
                 else
-                    Assert.GreaterOrEqual(lvl.timeLimitSeconds, 90f, $"Level {lvl.levelNumber} must have balanced countdown timer");
+                {
+                    Assert.AreEqual(0f, lvl.timeLimitSeconds, 0.01f, $"L{lvl.levelNumber} ClassicPuzzle stays timer-free");
+                    Assert.Greater(lvl.maxDrops, 0, $"L{lvl.levelNumber} ClassicPuzzle must use drop limit");
+                }
+
+                if (lvl.objectiveKind == ObjectiveKind.DualTarget)
+                {
+                    Assert.GreaterOrEqual(lvl.secondaryTierIndex, 0);
+                    Assert.Greater(lvl.secondaryTargetCount, 0);
+                }
+
                 if (i < 10)
                     Assert.AreEqual("planets", lvl.themeId);
                 else if (i < 20)
@@ -120,6 +145,13 @@ namespace CosmosMerge.Tests
                 else
                     Assert.AreEqual("ocean", lvl.themeId);
             }
+
+            // Smooth Level 1-5 onboarding guarantees
+            Assert.AreEqual(LevelPlayStyle.RelaxedOnboarding, levels[0].playStyle);
+            Assert.AreEqual(LevelPlayStyle.RelaxedOnboarding, levels[1].playStyle);
+            Assert.AreEqual(LevelPlayStyle.RelaxedOnboarding, levels[2].playStyle);
+            Assert.AreEqual(LevelPlayStyle.ClassicPuzzle, levels[3].playStyle);
+            Assert.AreEqual(LevelPlayStyle.TimerRush, levels[4].playStyle);
         }
 
         [Test]
@@ -143,6 +175,11 @@ namespace CosmosMerge.Tests
             Assert.IsNotNull(SpriteFactory.GetSwapIcon());
             Assert.IsNotNull(SpriteFactory.GetHandPointerIcon());
             Assert.IsNotNull(SpriteFactory.GetSparkleIcon());
+            Assert.IsNotNull(SpriteFactory.GetDropOrbIcon());
+            Assert.IsNotNull(SpriteFactory.GetChestIcon());
+            Assert.IsNotNull(SpriteFactory.GetIceCrystalIcon());
+            Assert.IsNotNull(SpriteFactory.GetStoneBlockerSprite("planets", 2));
+            Assert.IsNotNull(SpriteFactory.GetStoneBlockerSprite("ocean", 1));
 
             var fruits = GameManager.CreateFruitsThemeRuntime();
             var ocean = GameManager.CreateOceanThemeRuntime();

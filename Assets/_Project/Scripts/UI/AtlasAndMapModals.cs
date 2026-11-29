@@ -156,24 +156,46 @@ namespace CosmosMerge.UI
 
                 var theme = BuildTempTheme(lvl.themeId);
                 var targetTier = theme.GetTier(lvl.targetTierIndex);
-                Sprite targetSp = SpriteFactory.GetTierSprite(theme.themeId, targetTier);
+                Sprite targetSp = lvl.objectiveKind == ObjectiveKind.MeltCryoIce
+                    ? SpriteFactory.GetIceCrystalIcon()
+                    : SpriteFactory.GetTierSprite(theme.themeId, targetTier);
                 UnityEngine.Object.Destroy(theme);
 
                 UiKit.CreateIconImage(row, "TargetIcon", targetSp, new Vector2(-360f, 0f), new Vector2(82f, 82f),
-                    canPlay ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.65f));
+                    canPlay ? (lvl.objectiveKind == ObjectiveKind.MeltCryoIce ? Palette.IceBlue : Color.white) : new Color(0.5f, 0.5f, 0.5f, 0.65f));
 
-                UiKit.CreateTmp(row, "Title", $"LEVEL {lvl.levelNumber}: {lvl.levelTitle.ToUpperInvariant()}",
-                    25f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
-                    new Vector2(-45f, 20f), new Vector2(510f, 36f), TextAlignmentOptions.Left);
+                var titleTmp = UiKit.CreateTmp(row, "Title", $"LEVEL {lvl.levelNumber}: {lvl.levelTitle.ToUpperInvariant()}",
+                    23f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
+                    new Vector2(-92f, 22f), new Vector2(416f, 34f), TextAlignmentOptions.Left);
+                titleTmp.enableAutoSizing = true;
+                titleTmp.fontSizeMin = 17f;
+                titleTmp.fontSizeMax = 23f;
 
-                string goalLine = $"{lvl.objectiveSummary}  •  +{lvl.coinReward} Coins";
-                UiKit.CreateTmp(row, "Sub", goalLine, 20f, FontStyles.Normal, Palette.AccentGold,
-                    new Vector2(-45f, -18f), new Vector2(510f, 32f), TextAlignmentOptions.Left);
+                string goalLine = $"{lvl.objectiveSummary}  •  +{lvl.coinReward}C";
+                var subTmp = UiKit.CreateTmp(row, "Sub", goalLine, 18f, FontStyles.Normal, Palette.AccentGold,
+                    new Vector2(-92f, -20f), new Vector2(416f, 32f), TextAlignmentOptions.Left);
+                subTmp.enableAutoSizing = true;
+                subTmp.fontSizeMin = 14f;
+                subTmp.fontSizeMax = 18f;
 
                 string starStr = stars > 0 ? $"{stars}/3 STARS" : (canPlay ? "READY" : "LOCKED");
-                UiKit.CreateTmp(row, "Stars", starStr, 21f, FontStyles.Bold,
+                UiKit.CreateTmp(row, "Stars", starStr, 20f, FontStyles.Bold,
                     stars > 0 ? Palette.AccentGold : (canPlay ? Palette.SuccessMint : Palette.UiTextMuted),
-                    new Vector2(210f, 22f), new Vector2(140f, 34f));
+                    new Vector2(198f, 24f), new Vector2(148f, 30f));
+
+                string modeTag = lvl.playStyle == LevelPlayStyle.TimerRush
+                    ? $"{Mathf.CeilToInt(lvl.timeLimitSeconds)}s RUSH"
+                    : (lvl.playStyle == LevelPlayStyle.BossFinale
+                        ? $"BOSS • {lvl.maxDrops}D"
+                        : (lvl.maxDrops > 0 ? $"{lvl.maxDrops} DROPS" : "RELAXED"));
+                Color tagCol = lvl.playStyle == LevelPlayStyle.TimerRush
+                    ? Palette.DangerRed
+                    : (lvl.playStyle == LevelPlayStyle.BossFinale ? Palette.VipPurple : (lvl.maxDrops > 0 ? Palette.NeonCyan : Palette.SuccessMint));
+                var tagPill = UiKit.CreateRoundedPanel(row, "ModeTag", new Vector2(0.5f, 0.5f), new Vector2(136f, 28f), tagCol, 12);
+                tagPill.anchoredPosition = new Vector2(198f, -20f);
+                UiKit.CreateTmp(tagPill, "ModeTxt", modeTag, 16f, FontStyles.Bold,
+                    lvl.playStyle == LevelPlayStyle.TimerRush || lvl.playStyle == LevelPlayStyle.BossFinale ? Color.white : Palette.SpaceDeep,
+                    Vector2.zero, new Vector2(128f, 24f));
 
                 int capturedLevel = lvl.levelNumber;
                 var playBtn = UiKit.CreateActionButton(row, "GoBtn", canPlay ? "PLAY" : "LOCKED",
