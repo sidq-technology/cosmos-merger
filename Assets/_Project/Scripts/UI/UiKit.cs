@@ -2,6 +2,7 @@ using CosmosMerge.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CosmosMerge.UI
@@ -99,6 +100,7 @@ namespace CosmosMerge.UI
             var btn = rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = rt.GetComponent<Image>();
             btn.onClick.AddListener(onClick);
+            AttachSpringPress(rt.gameObject, 0.95f);
 
             var tmp = CreateTmp(rt, "Label", label, fontSize, FontStyles.Bold, textColor, Vector2.zero, new Vector2(size.x - 22f, size.y - 10f));
             tmp.textWrappingMode = TextWrappingModes.Normal;
@@ -141,6 +143,235 @@ namespace CosmosMerge.UI
             slider.maxValue = 1f;
             slider.onValueChanged.AddListener(onValueChanged);
             return slider;
+        }
+
+        public static RectTransform CreateGlassPanel(
+            RectTransform parent, string name, Vector2 anchor, Vector2 size,
+            Color topCol, Color botCol, Color borderCol, Color specularTop, int cornerPx = 28,
+            bool withShadow = false, float shadowAlpha = 0.44f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = anchor;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = Vector2.zero;
+
+            var img = go.AddComponent<Image>();
+            string key = $"glass_{cornerPx}_{ColorUtility.ToHtmlStringRGBA(topCol)}_{ColorUtility.ToHtmlStringRGBA(botCol)}_{ColorUtility.ToHtmlStringRGBA(borderCol)}_{ColorUtility.ToHtmlStringRGBA(specularTop)}";
+            img.sprite = SpriteFactory.GetGlassPanelSprite(key, topCol, botCol, borderCol, specularTop, cornerPx);
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+
+            if (withShadow && parent != null && parent.GetComponent<LayoutGroup>() == null)
+            {
+                var sh = go.AddComponent<UiDropShadow>();
+                sh.Init(Mathf.Clamp(cornerPx, 12, 40), shadowAlpha);
+            }
+
+            return rt;
+        }
+
+        public static Button CreateGlassCircleButton(
+            RectTransform parent, string name, Vector2 pos, float diameter,
+            Sprite icon, Color iconTint, Vector2 iconSize, UnityAction onClick)
+        {
+            int r = Mathf.RoundToInt(Mathf.Clamp(diameter * 0.45f, 16f, 54f));
+            var rt = CreateGlassPanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(diameter, diameter),
+                new Color(0.11f, 0.16f, 0.33f, 0.90f),
+                new Color(0.04f, 0.07f, 0.17f, 0.94f),
+                new Color(0.58f, 0.77f, 1.0f, 0.25f),
+                new Color(1f, 1f, 1f, 0.36f),
+                r, withShadow: true, shadowAlpha: 0.40f);
+            rt.anchoredPosition = pos;
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = rt.GetComponent<Image>();
+            btn.onClick.AddListener(onClick);
+            AttachSpringPress(rt.gameObject, 0.92f);
+
+            var ico = CreateIconImage(rt, "Icon", icon, Vector2.zero, iconSize, iconTint);
+            ico.raycastTarget = false;
+            return btn;
+        }
+
+        public static Button CreateGlassButton(
+            RectTransform parent, string name, string label,
+            Color topCol, Color botCol, Color borderCol, Color textCol,
+            Vector2 pos, Vector2 size, UnityAction onClick, float fontSize = 26f, int cornerPx = 24)
+        {
+            var rt = CreateGlassPanel(parent, name, new Vector2(0.5f, 0.5f), size,
+                topCol, botCol, borderCol, new Color(1f, 1f, 1f, 0.36f),
+                cornerPx, withShadow: true, shadowAlpha: 0.38f);
+            rt.anchoredPosition = pos;
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = rt.GetComponent<Image>();
+            btn.onClick.AddListener(onClick);
+            AttachSpringPress(rt.gameObject, 0.95f);
+
+            var tmp = CreateTmp(rt, "Label", label, fontSize, FontStyles.Bold, textCol,
+                Vector2.zero, new Vector2(size.x - 28f, size.y - 10f));
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            return btn;
+        }
+
+        public static Button CreateTactile3DButton(
+            RectTransform parent, string name, string label,
+            Color topCol, Color botCol, Color lipCol, Color borderCol, Color textCol,
+            Vector2 pos, Vector2 size, UnityAction onClick, float fontSize = 30f,
+            bool withSheen = true, System.Action<RectTransform> onSheenCreated = null)
+        {
+            var wrapper = CreateEmptyRect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            wrapper.pivot = new Vector2(0.5f, 0.5f);
+            wrapper.sizeDelta = new Vector2(size.x, size.y + 10f);
+            wrapper.anchoredPosition = pos;
+
+            // Soft floating shadow beneath the extruded 3D lip
+            var shadowGo = new GameObject("SoftShadow");
+            shadowGo.transform.SetParent(wrapper, false);
+            var sRt = shadowGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0.5f, 0.5f);
+            sRt.anchorMax = new Vector2(0.5f, 0.5f);
+            sRt.sizeDelta = new Vector2(size.x + 28f, size.y + 28f);
+            sRt.anchoredPosition = new Vector2(0f, -12f);
+            var sImg = shadowGo.AddComponent<Image>();
+            sImg.sprite = SpriteFactory.GetSoftShadowSprite(28);
+            sImg.type = Image.Type.Sliced;
+            sImg.color = new Color(0f, 0.02f, 0.05f, 0.52f);
+            sImg.raycastTarget = false;
+
+            // 3D Bottom Lip Shadow
+            var lip = CreateRoundedPanel(wrapper, "DepthLip", new Vector2(0.5f, 0.5f), size, lipCol, 28);
+            lip.anchoredPosition = new Vector2(0f, -6f);
+            lip.GetComponent<Image>().raycastTarget = false;
+
+            // Top Tactile Glossy Face
+            var face = CreateGlassPanel(wrapper, "Face", new Vector2(0.5f, 0.5f), size,
+                topCol, botCol, borderCol, new Color(1f, 1f, 1f, 0.56f), 28);
+            face.anchoredPosition = new Vector2(0f, 4f);
+
+            if (withSheen)
+            {
+                var maskGo = CreateEmptyRect(face, "SheenMask", Vector2.zero, Vector2.one);
+                maskGo.gameObject.AddComponent<RectMask2D>();
+                var sheenImg = CreateIconImage(maskGo, "Sheen", SpriteFactory.GetSheenStripSprite(),
+                    new Vector2(-size.x, 0f), new Vector2(size.y * 1.9f, size.y * 1.9f), new Color(1f, 1f, 1f, 0.65f));
+                onSheenCreated?.Invoke(sheenImg.rectTransform);
+            }
+
+            var tmp = CreateTmp(face, "Label", label, fontSize, FontStyles.Bold, textCol,
+                Vector2.zero, new Vector2(size.x - 40f, size.y - 12f));
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+
+            var btn = face.gameObject.AddComponent<Button>();
+            btn.targetGraphic = face.GetComponent<Image>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(onClick);
+            AttachSpringPress(wrapper.gameObject, 0.97f);
+
+            var trigger = face.gameObject.AddComponent<EventTrigger>();
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(_ => face.anchoredPosition = new Vector2(0f, -2f));
+            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => face.anchoredPosition = new Vector2(0f, 4f));
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => face.anchoredPosition = new Vector2(0f, 4f));
+            trigger.triggers.Add(down);
+            trigger.triggers.Add(up);
+            trigger.triggers.Add(exit);
+
+            return btn;
+        }
+
+        public static void AttachSpringPress(GameObject target, float pressedScale = 0.94f)
+        {
+            if (target == null) return;
+            var sp = target.GetComponent<UiSpringPress>();
+            if (sp == null) sp = target.AddComponent<UiSpringPress>();
+            sp.pressedScale = pressedScale;
+        }
+    }
+
+    /// <summary>Silky unscaled-time spring scale feedback on pointer press/release.</summary>
+    public class UiSpringPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public float pressedScale = 0.94f;
+        private float _target = 1f;
+        private float _current = 1f;
+
+        public void OnPointerDown(PointerEventData eventData) => _target = pressedScale;
+        public void OnPointerUp(PointerEventData eventData) => _target = 1f;
+        public void OnPointerExit(PointerEventData eventData) => _target = 1f;
+
+        private void OnDisable()
+        {
+            _target = 1f;
+            _current = 1f;
+            transform.localScale = Vector3.one;
+        }
+
+        private void Update()
+        {
+            if (Mathf.Approximately(_current, _target)) return;
+            _current = Mathf.Lerp(_current, _target, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+            if (Mathf.Abs(_current - _target) < 0.002f) _current = _target;
+            transform.localScale = new Vector3(_current, _current, 1f);
+        }
+    }
+
+    /// <summary>Maintains a feathered sibling drop shadow immediately behind the target glass panel.</summary>
+    public class UiDropShadow : MonoBehaviour
+    {
+        private RectTransform _self;
+        private RectTransform _shadow;
+
+        public void Init(int cornerPx, float alpha)
+        {
+            _self = GetComponent<RectTransform>();
+            if (_self == null || _self.parent == null) return;
+
+            var go = new GameObject(name + "_Shadow");
+            go.transform.SetParent(_self.parent, false);
+            go.transform.SetSiblingIndex(_self.GetSiblingIndex());
+            _shadow = go.AddComponent<RectTransform>();
+            var img = go.AddComponent<Image>();
+            img.sprite = SpriteFactory.GetSoftShadowSprite(cornerPx);
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0f, 0.01f, 0.04f, alpha);
+            img.raycastTarget = false;
+            Sync();
+        }
+
+        private void OnEnable()
+        {
+            if (_shadow != null) _shadow.gameObject.SetActive(true);
+            Sync();
+        }
+
+        private void OnDisable()
+        {
+            if (_shadow != null) _shadow.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (_shadow != null) Destroy(_shadow.gameObject);
+        }
+
+        private void LateUpdate() => Sync();
+
+        private void Sync()
+        {
+            if (_shadow == null || _self == null) return;
+            _shadow.anchorMin = _self.anchorMin;
+            _shadow.anchorMax = _self.anchorMax;
+            _shadow.pivot = _self.pivot;
+            _shadow.sizeDelta = _self.sizeDelta + new Vector2(36f, 36f);
+            _shadow.anchoredPosition = _self.anchoredPosition + new Vector2(0f, -8f);
+            _shadow.localScale = _self.localScale;
         }
     }
 }

@@ -192,6 +192,12 @@ namespace CosmosMerge.Tests
             Assert.IsNotNull(SpriteFactory.GetDropOrbIcon());
             Assert.IsNotNull(SpriteFactory.GetChestIcon());
             Assert.IsNotNull(SpriteFactory.GetIceCrystalIcon());
+            Assert.IsNotNull(SpriteFactory.GetGlobeGridIcon());
+            Assert.IsNotNull(SpriteFactory.GetCheckIcon());
+            Assert.IsNotNull(SpriteFactory.GetThinOrbitRingSprite());
+            Assert.IsNotNull(SpriteFactory.GetSheenStripSprite());
+            Assert.IsNotNull(SpriteFactory.GetGlassPanelSprite("test_glass", UnityEngine.Color.blue, UnityEngine.Color.black, UnityEngine.Color.cyan, UnityEngine.Color.white, 24));
+            Assert.IsNotNull(SpriteFactory.GetSoftShadowSprite(32));
             Assert.IsNotNull(SpriteFactory.GetStoneBlockerSprite("planets", 2));
             Assert.IsNotNull(SpriteFactory.GetStoneBlockerSprite("ocean", 1));
 

@@ -74,6 +74,7 @@ namespace CosmosMerge.Core
                 return cached;
 
             const int size = 128;
+            int rClamp = Mathf.Clamp(radiusPx, 4, 58);
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,
@@ -82,7 +83,7 @@ namespace CosmosMerge.Core
 
             var pixels = new Color[size * size];
             float half = size * 0.5f;
-            float innerHalf = half - radiusPx - 1f;
+            float innerHalf = half - rClamp - 2f;
 
             for (int y = 0; y < size; y++)
             {
@@ -92,17 +93,62 @@ namespace CosmosMerge.Core
                     float py = Mathf.Abs(y + 0.5f - half) - innerHalf;
                     float dist = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) +
                                             Mathf.Max(py, 0f) * Mathf.Max(py, 0f))
-                                 + Mathf.Min(Mathf.Max(px, py), 0f) - radiusPx;
+                                 + Mathf.Min(Mathf.Max(px, py), 0f) - rClamp;
 
-                    float alpha = Mathf.Clamp01(0.5f - dist);
+                    float alpha = Mathf.Clamp01(0.75f - dist * 0.80f);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
                 }
             }
 
             tex.SetPixels(pixels);
             tex.Apply();
-            var border = new Vector4(radiusPx + 2, radiusPx + 2, radiusPx + 2, radiusPx + 2);
+            var border = new Vector4(rClamp + 3, rClamp + 3, rClamp + 3, rClamp + 3);
             var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        /// <summary>Feathered 9-sliced drop-shadow sprite for floating CSS-style box-shadow depth.</summary>
+        public static Sprite GetSoftShadowSprite(int radiusPx = 32)
+        {
+            string key = $"ui_soft_shadow_{radiusPx}";
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 128;
+            const int spread = 16;
+            int rClamp = Mathf.Clamp(radiusPx, 8, 44);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color[size * size];
+            float half = size * 0.5f;
+            float innerHalf = half - rClamp - spread;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = Mathf.Abs(x + 0.5f - half) - innerHalf;
+                    float py = Mathf.Abs(y + 0.5f - half) - innerHalf;
+                    float dist = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) +
+                                            Mathf.Max(py, 0f) * Mathf.Max(py, 0f))
+                                 + Mathf.Min(Mathf.Max(px, py), 0f) - rClamp;
+
+                    float t = Mathf.Clamp01(1f - Mathf.Max(0f, dist) / spread);
+                    float alpha = t * t * t;
+                    pixels[y * size + x] = new Color(0f, 0f, 0f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            int b = rClamp + spread;
+            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(b, b, b, b));
             Cache[key] = sprite;
             return sprite;
         }
@@ -1351,6 +1397,142 @@ namespace CosmosMerge.Core
             Cache[key] = sp;
             return sp;
         }
+
+        /// <summary>
+        /// 9-sliced glassmorphic gradient panel sprite with subtle perimeter border and brighter top specular rim.
+        /// </summary>
+        public static Sprite GetGlassPanelSprite(
+            string key, Color topColor, Color bottomColor, Color borderColor, Color specularTopColor, int radiusPx = 28)
+        {
+            if (Cache.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+
+            const int size = 128;
+            int rClamp = Mathf.Clamp(radiusPx, 8, 58);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color[size * size];
+            float half = size * 0.5f;
+            float innerHalf = half - rClamp - 1f;
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = y / (float)(size - 1); // 0 = bottom, 1 = top
+                for (int x = 0; x < size; x++)
+                {
+                    float px = Mathf.Abs(x + 0.5f - half) - innerHalf;
+                    float py = Mathf.Abs(y + 0.5f - half) - innerHalf;
+                    float dist = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) +
+                                            Mathf.Max(py, 0f) * Mathf.Max(py, 0f))
+                                 + Mathf.Min(Mathf.Max(px, py), 0f) - rClamp;
+
+                    float outerAlpha = Mathf.Clamp01(0.75f - dist * 0.80f);
+                    if (outerAlpha <= 0f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    Color fill = Color.Lerp(bottomColor, topColor, ny);
+                    // Soft inner top sheen band
+                    float innerHighlight = Mathf.Clamp01((ny - 0.78f) / 0.22f) * 0.14f;
+                    fill = Color.Lerp(fill, Color.white, innerHighlight);
+
+                    // Crisp 1.8px anti-aliased rim outline, intensifying along top edge (specular lip)
+                    float rimMask = Mathf.Clamp01((dist + 1.9f) / 1.3f);
+                    Color activeRim = Color.Lerp(borderColor, specularTopColor, Mathf.SmoothStep(0.55f, 0.96f, ny));
+                    Color c = Color.Lerp(fill, activeRim, rimMask * activeRim.a);
+                    c.a = Mathf.Max(fill.a, rimMask * activeRim.a) * outerAlpha;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            int b = rClamp + 3;
+            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        /// <summary>Diagonal soft silk-light beam texture for CTA button sheen sweep animation.</summary>
+        public static Sprite GetSheenStripSprite()
+        {
+            const string key = "ui_sheen_strip_soft";
+            if (Cache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            const int w = 64, h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1) - 0.5f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = x / (float)(w - 1) - 0.5f;
+                    float band = Mathf.Abs(nx * 0.88f - ny * 0.42f);
+                    float t = Mathf.Clamp01(1f - band / 0.36f);
+                    float a = Mathf.SmoothStep(0f, 1f, t) * 0.26f;
+                    px[y * w + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 64f);
+            Cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>Ultra-thin crisp circular orbital guide ring sprite.</summary>
+        public static Sprite GetThinOrbitRingSprite() => BuildSdfIcon("ui_thin_orbit_ring_128", 128, (nx, ny) =>
+        {
+            float r = Mathf.Sqrt(nx * nx + ny * ny);
+            float a = AaMask(Mathf.Abs(r - 0.94f) - 0.016f, 0.022f);
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        /// <summary>Globe grid sphere icon for Cosmic Atlas navigation tab.</summary>
+        public static Sprite GetGlobeGridIcon() => BuildSdfIcon("ui_globe_grid_128", 128, (nx, ny) =>
+        {
+            float r = Mathf.Sqrt(nx * nx + ny * ny);
+            float outer = AaMask(Mathf.Abs(r - 0.72f) - 0.065f);
+            float mask = AaMask(r - 0.76f);
+            float eq = AaMask(Mathf.Abs(ny) - 0.055f) * mask;
+            float merid = AaMask(Mathf.Abs(nx) - 0.055f) * mask;
+            float ovalR = Mathf.Sqrt((nx / 0.38f) * (nx / 0.38f) + (ny / 0.72f) * (ny / 0.72f));
+            float meridArc = AaMask(Mathf.Abs(ovalR - 1f) - 0.14f, 0.06f) * mask;
+            float a = Mathf.Max(outer, Mathf.Max(eq, Mathf.Max(merid, meridArc)));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        /// <summary>Crisp rounded checkmark icon for completed tiers & VIP perks.</summary>
+        public static Sprite GetCheckIcon() => BuildSdfIcon("ui_check_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float s1 = SdSegment(p, new Vector2(-0.52f, -0.02f), new Vector2(-0.14f, -0.40f)) - 0.10f;
+            float s2 = SdSegment(p, new Vector2(-0.14f, -0.40f), new Vector2(0.54f, 0.38f)) - 0.10f;
+            float a = AaMask(Mathf.Min(s1, s2));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        /// <summary>Bold rounded '+' icon for Coin VIP shortcut pill.</summary>
+        public static Sprite GetPlusIcon() => BuildSdfIcon("ui_plus_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float hBar = SdSegment(p, new Vector2(-0.52f, 0f), new Vector2(0.52f, 0f)) - 0.14f;
+            float vBar = SdSegment(p, new Vector2(0f, -0.52f), new Vector2(0f, 0.52f)) - 0.14f;
+            float a = AaMask(Mathf.Min(hBar, vBar));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
 
         private static Color AlphaBlend(Color dst, Color src)
         {
