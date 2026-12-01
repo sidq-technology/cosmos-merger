@@ -35,12 +35,15 @@ namespace CosmosMerge.Audio
         private AudioClip _heartbeatClip;
 
         private float _lastTapTime = -10f;
+        private bool _subscribedToGm;
+        private bool _wasPausedInRun;
         private static readonly float[] PentatonicSemitones = { 0f, 2f, 4f, 7f, 9f, 12f, 14f, 16f };
 
         public float MusicVolume { get; private set; } = 0.78f;
         public float SfxVolume { get; private set; } = 0.88f;
         public bool IsMusicMuted { get; private set; }
         public bool HapticsEnabled { get; private set; } = true;
+        public bool IsMusicPlaying => _musicSource != null && _musicSource.isPlaying;
 
         private void Awake()
         {
@@ -75,10 +78,54 @@ namespace CosmosMerge.Audio
             }
             ApplyVolumes();
 
-            if (_ambientClip != null && !_musicSource.isPlaying)
-            {
+            if (_ambientClip != null)
                 _musicSource.clip = _ambientClip;
-                _musicSource.Play();
+
+            EnsureSubscribedAndSyncMusic();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedToGm && GameManager.Instance != null)
+                GameManager.Instance.OnStateChanged -= HandleGameStateChanged;
+        }
+
+        private void EnsureSubscribedAndSyncMusic()
+        {
+            if (_subscribedToGm || GameManager.Instance == null) return;
+            GameManager.Instance.OnStateChanged += HandleGameStateChanged;
+            _subscribedToGm = true;
+            HandleGameStateChanged(GameManager.Instance.State);
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            if (_musicSource == null) return;
+            if (_musicSource.clip == null && _ambientClip != null)
+                _musicSource.clip = _ambientClip;
+
+            if (state == GameState.Playing)
+            {
+                if (_musicSource.clip != null && !_musicSource.isPlaying)
+                {
+                    if (_wasPausedInRun) _musicSource.UnPause();
+                    if (!_musicSource.isPlaying) _musicSource.Play();
+                }
+                _wasPausedInRun = false;
+            }
+            else if (state == GameState.Paused)
+            {
+                if (_musicSource.isPlaying)
+                {
+                    _musicSource.Pause();
+                    _wasPausedInRun = true;
+                }
+            }
+            else
+            {
+                _wasPausedInRun = false;
+                if (_musicSource.isPlaying)
+                    _musicSource.Stop();
             }
         }
 

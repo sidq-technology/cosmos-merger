@@ -302,65 +302,65 @@ namespace CosmosMerge.UI
                 cb => MonetizationCoordinator.Instance?.PurchaseMonthlyVip(cb),
                 cb => MonetizationCoordinator.Instance?.RestorePurchases(cb));
 
-            // Sleek Floating Top Home HUD (cleanly below Top Adaptive Banner Safe Zone)
+            // Sleek Floating Top Home HUD (44px side margins, big chunky icons)
             var topUtility = UiKit.CreateEmptyRect(panel, "HomeTopBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-            topUtility.sizeDelta = new Vector2(990f, 112f);
+            topUtility.sizeDelta = new Vector2(992f, 120f);
             topUtility.anchoredPosition = new Vector2(0f, -142f);
             _homeTopBar = topUtility;
 
             // Left: Glassmorphic Coin Pill + Quick VIP '+' circle button
             var coinPill = UiKit.CreateGlassPanel(topUtility, "CoinGlassPill", new Vector2(0.5f, 0.5f),
-                new Vector2(316f, 82f),
-                new Color(0.08f, 0.13f, 0.27f, 0.86f),
-                new Color(0.04f, 0.06f, 0.16f, 0.92f),
-                new Color(0.58f, 0.77f, 1f, 0.24f),
-                new Color(1f, 1f, 1f, 0.30f),
-                41, withShadow: true, shadowAlpha: 0.44f);
-            coinPill.anchoredPosition = new Vector2(-328f, 0f);
+                new Vector2(348f, 92f),
+                new Color(0.08f, 0.13f, 0.27f, 0.88f),
+                new Color(0.04f, 0.06f, 0.16f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.26f),
+                new Color(1f, 1f, 1f, 0.34f),
+                46, withShadow: true, shadowAlpha: 0.44f);
+            coinPill.anchoredPosition = new Vector2(-322f, 0f);
             UiKit.CreateIconImage(coinPill, "CoinIcon", SpriteFactory.GetCoinIcon(),
-                new Vector2(-106f, 0f), new Vector2(58f, 58f), Color.white);
-            _homeCoinsText = UiKit.CreateTmp(coinPill, "HomeCoins", "300", 36f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(-2f, 0f), new Vector2(142f, 48f), TextAlignmentOptions.Left);
+                new Vector2(-114f, 0f), new Vector2(64f, 64f), Color.white);
+            _homeCoinsText = UiKit.CreateTmp(coinPill, "HomeCoins", "300", 40f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(0f, 0f), new Vector2(154f, 52f), TextAlignmentOptions.Left);
 
-            var plusSlot = UiKit.CreateGlassCircleButton(coinPill, "CoinPlusBtn", new Vector2(114f, 0f), 58f,
-                SpriteFactory.GetPlusIcon(), Palette.SpaceDeep, new Vector2(34f, 34f),
+            var plusSlot = UiKit.CreateGlassCircleButton(coinPill, "CoinPlusBtn", new Vector2(124f, 0f), 64f,
+                SpriteFactory.GetPlusIcon(), Palette.SpaceDeep, new Vector2(38f, 38f),
                 () => { AudioManager.Instance?.PlayUiClick(); _homeHub?.SwitchTab("vip"); });
             plusSlot.GetComponent<UnityEngine.UI.Image>().sprite = SpriteFactory.GetGlassPanelSprite(
                 "coin_plus_green", new Color(0.20f, 0.83f, 0.60f, 0.96f), new Color(0.06f, 0.73f, 0.51f, 0.96f),
-                new Color(0.65f, 1f, 0.85f, 0.50f), new Color(1f, 1f, 1f, 0.55f), 26);
+                new Color(0.65f, 1f, 0.85f, 0.50f), new Color(1f, 1f, 1f, 0.55f), 28);
 
-            // Right: 3 Circular Glass Utility Buttons (Daily Gift, Star Quest Chest, Settings)
-            _dailyBtn = UiKit.CreateGlassCircleButton(topUtility, "DailyBonusSlot", new Vector2(168f, 2f), 98f,
-                SpriteFactory.GetGiftIcon(), Palette.SuccessMint, new Vector2(56f, 56f),
+            // Right: 3 Big Circular Glass Utility Buttons (Daily Gift, Star Quest Chest, Settings)
+            _dailyBtn = UiKit.CreateGlassCircleButton(topUtility, "DailyBonusSlot", new Vector2(156f, 4f), 104f,
+                SpriteFactory.GetGiftIcon(), Palette.SuccessMint, new Vector2(62f, 62f),
                 OnClaimDailyPressed);
             var dailyRt = _dailyBtn.GetComponent<RectTransform>();
             var dailyBadge = UiKit.CreateGlassPanel(dailyRt, "DailyBadge", new Vector2(0.5f, 0.5f),
-                new Vector2(82f, 30f), new Color(0.02f, 0.42f, 0.30f, 0.96f), new Color(0.01f, 0.24f, 0.17f, 0.98f),
-                Palette.SuccessMint, new Color(0.75f, 1f, 0.90f, 0.55f), 14);
-            dailyBadge.anchoredPosition = new Vector2(0f, -42f);
-            _dailyBtnLabel = UiKit.CreateTmp(dailyBadge, "DailyLbl", "+100", 16f, FontStyles.Bold, Color.white,
-                Vector2.zero, new Vector2(78f, 24f));
+                new Vector2(92f, 34f), new Color(0.02f, 0.44f, 0.32f, 0.98f), new Color(0.01f, 0.24f, 0.17f, 0.98f),
+                Palette.SuccessMint, new Color(0.75f, 1f, 0.90f, 0.55f), 17);
+            dailyBadge.anchoredPosition = new Vector2(0f, -46f);
+            _dailyBtnLabel = UiKit.CreateTmp(dailyBadge, "DailyLbl", "+100", 20f, FontStyles.Bold, Color.white,
+                Vector2.zero, new Vector2(88f, 28f));
             var dotImg = UiKit.CreateIconImage(dailyRt, "DailyAlertDot", SpriteFactory.GetCircleSprite("daily_dot", Palette.DangerRed, Palette.FeverGold),
-                new Vector2(36f, 36f), new Vector2(20f, 20f));
+                new Vector2(38f, 38f), new Vector2(22f, 22f));
             _dailyAlertDot = dotImg.gameObject;
 
-            _starChestBtn = UiKit.CreateGlassCircleButton(topUtility, "StarChestSlot", new Vector2(292f, 2f), 98f,
-                SpriteFactory.GetChestIcon(), Palette.AccentGold, new Vector2(56f, 56f),
+            _starChestBtn = UiKit.CreateGlassCircleButton(topUtility, "StarChestSlot", new Vector2(284f, 4f), 104f,
+                SpriteFactory.GetChestIcon(), Palette.AccentGold, new Vector2(62f, 62f),
                 OnClaimStarChestPressed);
             var chestRt = _starChestBtn.GetComponent<RectTransform>();
             var chestBadge = UiKit.CreateGlassPanel(chestRt, "ChestBadge", new Vector2(0.5f, 0.5f),
-                new Vector2(90f, 30f), new Color(0.16f, 0.14f, 0.08f, 0.95f), new Color(0.07f, 0.06f, 0.04f, 0.96f),
-                Palette.AccentGold, new Color(1f, 0.9f, 0.5f, 0.45f), 14);
-            chestBadge.anchoredPosition = new Vector2(0f, -42f);
-            _starChestLabel = UiKit.CreateTmp(chestBadge, "ChestLbl", "0/10*", 15f, FontStyles.Bold, Palette.AccentGold,
-                Vector2.zero, new Vector2(84f, 24f));
+                new Vector2(96f, 34f), new Color(0.18f, 0.15f, 0.08f, 0.98f), new Color(0.08f, 0.06f, 0.03f, 0.98f),
+                Palette.AccentGold, new Color(1f, 0.9f, 0.5f, 0.45f), 17);
+            chestBadge.anchoredPosition = new Vector2(0f, -46f);
+            _starChestLabel = UiKit.CreateTmp(chestBadge, "ChestLbl", "0/10*", 19f, FontStyles.Bold, Palette.AccentGold,
+                Vector2.zero, new Vector2(90f, 28f));
             var chestDotImg = UiKit.CreateIconImage(chestRt, "ChestAlertDot", SpriteFactory.GetCircleSprite("chest_dot", Palette.SuccessMint, Palette.FeverGold),
-                new Vector2(36f, 36f), new Vector2(20f, 20f));
+                new Vector2(38f, 38f), new Vector2(22f, 22f));
             _starChestDot = chestDotImg.gameObject;
             _starChestDot.SetActive(false);
 
-            UiKit.CreateGlassCircleButton(topUtility, "HomeSettingsSlot", new Vector2(416f, 2f), 98f,
-                SpriteFactory.GetGearIconSprite(), Palette.NeonCyan, new Vector2(56f, 56f),
+            UiKit.CreateGlassCircleButton(topUtility, "HomeSettingsSlot", new Vector2(412f, 4f), 104f,
+                SpriteFactory.GetGearIconSprite(), Palette.NeonCyan, new Vector2(62f, 62f),
                 () =>
                 {
                     AudioManager.Instance?.PlayUiClick();
@@ -374,103 +374,103 @@ namespace CosmosMerge.UI
         {
             var panel = UiKit.CreateEmptyRect(root, "HudPanel", Vector2.zero, Vector2.one);
 
-            // 1. Compact Glass Status Bar: Level + Score + Mode + Pause (positioned below Top Banner Safe Zone)
+            // 1. Compact Glass Status Bar: Level + Score + Mode + Pause (40px margins, generous height)
             var topBar = UiKit.CreateGlassPanel(panel, "TopStatusStrip", new Vector2(0.5f, 1f),
-                new Vector2(1020f, 88f),
-                new Color(0.08f, 0.13f, 0.28f, 0.84f),
-                new Color(0.04f, 0.06f, 0.15f, 0.92f),
-                new Color(0.58f, 0.77f, 1f, 0.24f),
+                new Vector2(1000f, 94f),
+                new Color(0.08f, 0.13f, 0.28f, 0.88f),
+                new Color(0.04f, 0.06f, 0.15f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.26f),
                 new Color(1f, 1f, 1f, 0.34f),
-                26, withShadow: true, shadowAlpha: 0.44f);
+                28, withShadow: true, shadowAlpha: 0.44f);
             topBar.anchoredPosition = new Vector2(0f, -138f);
             _hudTopStrip = topBar;
 
             // Left: Level number (or ∞ icon for Endless)
             var lvlCrest = UiKit.CreateGlassPanel(topBar, "LevelCrest", new Vector2(0.5f, 0.5f),
-                new Vector2(140f, 74f),
-                new Color(0.06f, 0.20f, 0.34f, 0.86f),
-                new Color(0.03f, 0.10f, 0.20f, 0.94f),
-                new Color(0.22f, 0.74f, 0.97f, 0.42f),
-                new Color(0.65f, 0.94f, 1f, 0.45f), 20);
-            lvlCrest.anchoredPosition = new Vector2(-410f, 0f);
+                new Vector2(148f, 78f),
+                new Color(0.06f, 0.20f, 0.34f, 0.88f),
+                new Color(0.03f, 0.10f, 0.20f, 0.95f),
+                new Color(0.22f, 0.74f, 0.97f, 0.45f),
+                new Color(0.65f, 0.94f, 1f, 0.45f), 22);
+            lvlCrest.anchoredPosition = new Vector2(-404f, 0f);
             _hudLvlStarImg = UiKit.CreateIconImage(lvlCrest, "LvlStar", SpriteFactory.GetStarSprite(),
-                new Vector2(-34f, 0f), new Vector2(42f, 42f), Palette.NeonCyan);
+                new Vector2(-34f, 0f), new Vector2(48f, 48f), Palette.NeonCyan);
             _hudEndlessInfImg = UiKit.CreateIconImage(lvlCrest, "EndlessInf", SpriteFactory.GetInfinityIcon(),
-                Vector2.zero, new Vector2(54f, 54f), Palette.NeonCyan);
+                Vector2.zero, new Vector2(58f, 58f), Palette.NeonCyan);
             _hudEndlessInfImg.gameObject.SetActive(false);
-            _hudPrimaryLabel = UiKit.CreateTmp(lvlCrest, "LevelCaption", "3", 36f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(20f, 0f), new Vector2(70f, 44f));
+            _hudPrimaryLabel = UiKit.CreateTmp(lvlCrest, "LevelCaption", "3", 38f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(22f, 0f), new Vector2(72f, 46f));
             _hudDropsText = UiKit.CreateTmp(lvlCrest, "HudDrops", "", 1f, FontStyles.Bold, Palette.UiTextMuted,
                 new Vector2(0f, -40f), new Vector2(1f, 1f));
 
             // Center: Score + mini target icon + Cosmic Fever badge
             var scoreCrest = UiKit.CreateGlassPanel(topBar, "PointsCrest", new Vector2(0.5f, 0.5f),
-                new Vector2(310f, 78f),
-                new Color(0.11f, 0.14f, 0.28f, 0.88f),
-                new Color(0.05f, 0.07f, 0.16f, 0.95f),
-                new Color(0.98f, 0.75f, 0.14f, 0.42f),
+                new Vector2(304f, 80f),
+                new Color(0.11f, 0.14f, 0.28f, 0.90f),
+                new Color(0.05f, 0.07f, 0.16f, 0.96f),
+                new Color(0.98f, 0.75f, 0.14f, 0.45f),
                 new Color(1f, 0.92f, 0.65f, 0.45f), 22);
-            scoreCrest.anchoredPosition = new Vector2(-155f, 0f);
+            scoreCrest.anchoredPosition = new Vector2(-158f, 0f);
             _hudGoalLabel = UiKit.CreateTmp(scoreCrest, "PointsCaption", "", 1f, FontStyles.Bold, Palette.AccentGold,
                 new Vector2(0f, 0f), new Vector2(1f, 1f));
-            _hudPrimaryValue = UiKit.CreateTmp(scoreCrest, "ScoreValue", "0", 42f, FontStyles.Bold, Color.white,
-                new Vector2(-28f, 0f), new Vector2(180f, 52f));
-            _hudGoalIcon = UiKit.CreateIconImage(scoreCrest, "GoalIcon", SpriteFactory.GetStarSprite(), new Vector2(102f, 12f), new Vector2(44f, 44f));
-            _hudGoalValue = UiKit.CreateTmp(scoreCrest, "GoalVal", "0/1", 18f, FontStyles.Bold, Palette.SuccessMint,
-                new Vector2(102f, -19f), new Vector2(90f, 22f));
+            _hudPrimaryValue = UiKit.CreateTmp(scoreCrest, "ScoreValue", "0", 44f, FontStyles.Bold, Color.white,
+                new Vector2(-28f, 0f), new Vector2(176f, 54f));
+            _hudGoalIcon = UiKit.CreateIconImage(scoreCrest, "GoalIcon", SpriteFactory.GetStarSprite(), new Vector2(100f, 12f), new Vector2(48f, 48f));
+            _hudGoalValue = UiKit.CreateTmp(scoreCrest, "GoalVal", "0/1", 20f, FontStyles.Bold, Palette.SuccessMint,
+                new Vector2(100f, -21f), new Vector2(92f, 24f));
 
             // Combo -> Cosmic Fever 3-segment meter + 2X badge (cleanly below gold border)
-            var feverGauge = UiKit.CreateRoundedPanel(scoreCrest, "FeverGaugeBar", new Vector2(0.5f, 0.5f), new Vector2(144f, 12f), Palette.SpaceDeep, 6);
-            feverGauge.anchoredPosition = new Vector2(0f, -47f);
-            float[] segX = { -44f, 0f, 44f };
+            var feverGauge = UiKit.CreateRoundedPanel(scoreCrest, "FeverGaugeBar", new Vector2(0.5f, 0.5f), new Vector2(148f, 12f), Palette.SpaceDeep, 6);
+            feverGauge.anchoredPosition = new Vector2(0f, -48f);
+            float[] segX = { -46f, 0f, 46f };
             for (int s = 0; s < 3; s++)
             {
-                var seg = UiKit.CreateRoundedPanel(feverGauge, $"FeverSeg_{s}", new Vector2(0.5f, 0.5f), new Vector2(40f, 8f),
+                var seg = UiKit.CreateRoundedPanel(feverGauge, $"FeverSeg_{s}", new Vector2(0.5f, 0.5f), new Vector2(42f, 8f),
                     new Color(1f, 1f, 1f, 0.14f), 4);
                 seg.anchoredPosition = new Vector2(segX[s], 0f);
                 _feverSegments[s] = seg.GetComponent<UnityEngine.UI.Image>();
             }
 
-            var feverPill = UiKit.CreateRoundedPanel(scoreCrest, "FeverBadge", new Vector2(0.5f, 0.5f), new Vector2(142f, 28f), Palette.FeverPink, 14);
-            feverPill.anchoredPosition = new Vector2(0f, -47f);
-            UiKit.CreateTmp(feverPill, "FeverTxt", "2X FEVER!", 18f, FontStyles.Bold, Palette.SpaceDeep, Vector2.zero, new Vector2(134f, 24f));
+            var feverPill = UiKit.CreateRoundedPanel(scoreCrest, "FeverBadge", new Vector2(0.5f, 0.5f), new Vector2(146f, 28f), Palette.FeverPink, 14);
+            feverPill.anchoredPosition = new Vector2(0f, -48f);
+            UiKit.CreateTmp(feverPill, "FeverTxt", "2X FEVER!", 18f, FontStyles.Bold, Palette.SpaceDeep, Vector2.zero, new Vector2(138f, 24f));
             _hudFeverBadge = feverPill.gameObject;
             _hudFeverBadge.SetActive(false);
 
             // Right: Context-Aware Mode Pill (Timer Countdown OR Remaining Drops OR Relaxed/Endless)
             var timerPill = UiKit.CreateGlassPanel(topBar, "TimerPill", new Vector2(0.5f, 0.5f),
-                new Vector2(226f, 74f),
-                new Color(0.14f, 0.11f, 0.28f, 0.86f),
-                new Color(0.06f, 0.05f, 0.16f, 0.94f),
-                new Color(0.91f, 0.47f, 0.98f, 0.42f),
-                new Color(1f, 0.82f, 1f, 0.45f), 20);
-            timerPill.anchoredPosition = new Vector2(122f, 0f);
+                new Vector2(236f, 78f),
+                new Color(0.14f, 0.11f, 0.28f, 0.88f),
+                new Color(0.06f, 0.05f, 0.16f, 0.95f),
+                new Color(0.91f, 0.47f, 0.98f, 0.45f),
+                new Color(1f, 0.82f, 1f, 0.45f), 22);
+            timerPill.anchoredPosition = new Vector2(130f, 0f);
             _hudModeIcon = UiKit.CreateIconImage(timerPill, "TimerClockIcon", SpriteFactory.GetClockIcon(),
-                new Vector2(-74f, 0f), new Vector2(40f, 40f), Palette.NeonCyan);
-            _hudTimerText = UiKit.CreateTmp(timerPill, "HudTimer", "RELAXED", 24f, FontStyles.Bold, Palette.NeonCyan,
-                new Vector2(20f, 0f), new Vector2(150f, 44f));
+                new Vector2(-78f, 0f), new Vector2(44f, 44f), Palette.NeonCyan);
+            _hudTimerText = UiKit.CreateTmp(timerPill, "HudTimer", "RELAXED", 26f, FontStyles.Bold, Palette.NeonCyan,
+                new Vector2(22f, 0f), new Vector2(154f, 44f));
             _hudCoinsText = UiKit.CreateTmp(timerPill, "HudCoins", "", 1f, FontStyles.Bold, Palette.AccentGold,
                 new Vector2(0f, -40f), new Vector2(1f, 1f));
 
             UiKit.CreateGlassButton(topBar, "PauseButton", "II",
                 new Color(0.13f, 0.20f, 0.38f, 0.92f),
                 new Color(0.06f, 0.09f, 0.20f, 0.96f),
-                new Color(0.58f, 0.77f, 1f, 0.32f), Palette.UiTextPrimary,
-                new Vector2(442f, 0f), new Vector2(82f, 74f), () => GameManager.Instance?.PauseRun(), 30f, 22);
+                new Color(0.58f, 0.77f, 1f, 0.34f), Palette.UiTextPrimary,
+                new Vector2(434f, 0f), new Vector2(92f, 78f), () => GameManager.Instance?.PauseRun(), 32f, 22);
 
-            // 2. Power-Up Cards — Smooth 3D Glass Capsule Style (icon + cost badge + spring press)
+            // 2. Power-Up Cards — Big Juicy 100px 3D Glass Capsules (84px icons + readable cost)
             var powerDock = UiKit.CreateEmptyRect(panel, "PowerUpDock", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
             powerDock.pivot = new Vector2(0.5f, 1f);
-            powerDock.sizeDelta = new Vector2(1020f, 84f);
-            powerDock.anchoredPosition = new Vector2(0f, -242f);
+            powerDock.sizeDelta = new Vector2(1000f, 104f);
+            powerDock.anchoredPosition = new Vector2(0f, -248f);
             _hudPowerDock = powerDock;
 
             var powerConfigs = new (PowerUpKind kind, string resPath, Color fillTop, Color fillBot, Color border, float yLift)[]
             {
-                (PowerUpKind.BlackHoleClear, "Cosmic/Power_BlackHole", new Color(0.12f, 0.14f, 0.36f, 0.88f), new Color(0.05f, 0.06f, 0.19f, 0.94f), Palette.NeonCyan, 0f),
-                (PowerUpKind.MeteorStrike, "Cosmic/Power_Meteor", new Color(0.28f, 0.12f, 0.09f, 0.88f), new Color(0.12f, 0.05f, 0.04f, 0.94f), Palette.WarnAmber, 4f),
-                (PowerUpKind.GravityShake, "Cosmic/Power_Shake", new Color(0.07f, 0.22f, 0.32f, 0.88f), new Color(0.03f, 0.10f, 0.17f, 0.94f), Palette.Hex("#22D3EE"), 0f),
-                (PowerUpKind.CosmicUpgrade, "Cosmic/Power_Upgrade", new Color(0.24f, 0.10f, 0.35f, 0.88f), new Color(0.11f, 0.04f, 0.18f, 0.94f), Palette.NeonMagenta, 4f)
+                (PowerUpKind.BlackHoleClear, "Cosmic/Power_BlackHole", new Color(0.12f, 0.14f, 0.36f, 0.90f), new Color(0.05f, 0.06f, 0.19f, 0.96f), Palette.NeonCyan, 0f),
+                (PowerUpKind.MeteorStrike, "Cosmic/Power_Meteor", new Color(0.28f, 0.12f, 0.09f, 0.90f), new Color(0.12f, 0.05f, 0.04f, 0.96f), Palette.WarnAmber, 4f),
+                (PowerUpKind.GravityShake, "Cosmic/Power_Shake", new Color(0.07f, 0.22f, 0.32f, 0.90f), new Color(0.03f, 0.10f, 0.17f, 0.96f), Palette.Hex("#22D3EE"), 0f),
+                (PowerUpKind.CosmicUpgrade, "Cosmic/Power_Upgrade", new Color(0.24f, 0.10f, 0.35f, 0.90f), new Color(0.11f, 0.04f, 0.18f, 0.96f), Palette.NeonMagenta, 4f)
             };
 
             float[] slotX = { -372f, -124f, 124f, 372f };
@@ -478,8 +478,8 @@ namespace CosmosMerge.UI
             {
                 var cfg = powerConfigs[i];
                 var slot = UiKit.CreateGlassPanel(powerDock, $"PowerSlot_{i}", new Vector2(0.5f, 0.5f),
-                    new Vector2(230f, 82f), cfg.fillTop, cfg.fillBot, cfg.border, new Color(1f, 1f, 1f, 0.42f), 24,
-                    withShadow: true, shadowAlpha: 0.38f);
+                    new Vector2(236f, 98f), cfg.fillTop, cfg.fillBot, cfg.border, new Color(1f, 1f, 1f, 0.44f), 26,
+                    withShadow: true, shadowAlpha: 0.40f);
                 slot.anchoredPosition = new Vector2(slotX[i], cfg.yLift);
                 _powerSlotRects[i] = slot;
 
@@ -490,100 +490,99 @@ namespace CosmosMerge.UI
                 btn.onClick.AddListener(() => OnPowerSlotPressed(powerConfigs[captured].kind));
 
                 var sp = Resources.Load<Sprite>(cfg.resPath) ?? SpriteFactory.GetGlowingRingSprite(cfg.border);
-                UiKit.CreateIconImage(slot, "PowerAura", SpriteFactory.GetSoftGlowSprite(), new Vector2(-34f, 1f), new Vector2(94f, 94f),
-                    new Color(cfg.border.r, cfg.border.g, cfg.border.b, 0.44f));
-                UiKit.CreateIconImage(slot, "PowerIcon", sp, new Vector2(-34f, 1f), new Vector2(76f, 76f));
+                UiKit.CreateIconImage(slot, "PowerAura", SpriteFactory.GetSoftGlowSprite(), new Vector2(-42f, 0f), new Vector2(104f, 104f),
+                    new Color(cfg.border.r, cfg.border.g, cfg.border.b, 0.46f));
+                UiKit.CreateIconImage(slot, "PowerIcon", sp, new Vector2(-42f, 0f), new Vector2(84f, 84f));
 
-                var badge = UiKit.CreateRoundedPanel(slot, "CostBadge", new Vector2(0.5f, 0.5f), new Vector2(84f, 32f), cfg.border, 14);
-                badge.anchoredPosition = new Vector2(64f, -14f);
+                var badge = UiKit.CreateRoundedPanel(slot, "CostBadge", new Vector2(0.5f, 0.5f), new Vector2(92f, 38f), cfg.border, 16);
+                badge.anchoredPosition = new Vector2(58f, -16f);
                 badge.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-                _powerCostLabels[i] = UiKit.CreateTmp(badge, "PowerCost", "100", 20f, FontStyles.Bold, Palette.SpaceDeep,
-                    Vector2.zero, new Vector2(76f, 28f));
+                _powerCostLabels[i] = UiKit.CreateTmp(badge, "PowerCost", "100", 23f, FontStyles.Bold, Palette.SpaceDeep,
+                    Vector2.zero, new Vector2(84f, 32f));
             }
 
-            // 3. Queue Strip — Interactive Swap button on Cyan Ring + clean Goal counter
+            // 3. Queue Strip — Interactive Swap button on Cyan Ring + big Goal counter
             var queueBar = UiKit.CreateGlassPanel(panel, "QueueAndGoalStrip", new Vector2(0.5f, 1f),
-                new Vector2(1020f, 80f),
-                new Color(0.08f, 0.13f, 0.27f, 0.84f),
-                new Color(0.04f, 0.06f, 0.15f, 0.92f),
-                new Color(0.58f, 0.77f, 1f, 0.22f),
-                new Color(1f, 1f, 1f, 0.30f),
-                24, withShadow: true, shadowAlpha: 0.40f);
-            queueBar.anchoredPosition = new Vector2(0f, -334f);
+                new Vector2(1000f, 90f),
+                new Color(0.08f, 0.13f, 0.27f, 0.88f),
+                new Color(0.04f, 0.06f, 0.15f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.24f),
+                new Color(1f, 1f, 1f, 0.32f),
+                26, withShadow: true, shadowAlpha: 0.40f);
+            queueBar.anchoredPosition = new Vector2(0f, -366f);
             _hudQueueStrip = queueBar;
 
-            float[] qX = { -402f, -280f, -184f };
-            float[] qSize = { 74f, 58f, 46f };
+            float[] qX = { -394f, -264f, -166f };
+            float[] qSize = { 80f, 64f, 50f };
             for (int i = 0; i < 3; i++)
             {
                 if (i == 0)
                 {
                     var swapRing = UiKit.CreateIconImage(queueBar, "ActiveCyanRing", SpriteFactory.GetGlowingRingSprite(Palette.NeonCyan),
-                        new Vector2(qX[i], 0f), new Vector2(88f, 88f));
+                        new Vector2(qX[i], 0f), new Vector2(94f, 94f));
                     swapRing.raycastTarget = true;
                     var swapBtn = swapRing.gameObject.AddComponent<UnityEngine.UI.Button>();
                     swapBtn.transition = Selectable.Transition.None;
                     UiKit.AttachSpringPress(swapRing.gameObject, 0.92f);
                     swapBtn.onClick.AddListener(OnSwapQueuePressed);
 
-                    // Interactive double-arrow Swap icon between slot 0 & slot 1
                     var swapBadge = UiKit.CreateRoundedPanel(queueBar, "SwapBadge", new Vector2(0.5f, 0.5f),
-                        new Vector2(44f, 44f), Palette.UiPanelElevated, 22);
+                        new Vector2(48f, 48f), Palette.UiPanelElevated, 24);
                     swapBadge.anchoredPosition = new Vector2((qX[0] + qX[1]) * 0.5f, 0f);
                     var swapBadgeBtn = swapBadge.gameObject.AddComponent<UnityEngine.UI.Button>();
                     swapBadgeBtn.targetGraphic = swapBadge.GetComponent<UnityEngine.UI.Image>();
                     UiKit.AttachSpringPress(swapBadge.gameObject, 0.90f);
                     swapBadgeBtn.onClick.AddListener(OnSwapQueuePressed);
                     UiKit.CreateIconImage(swapBadge, "SwapArrows", SpriteFactory.GetSwapIcon(),
-                        Vector2.zero, new Vector2(32f, 32f), Palette.NeonCyan);
+                        Vector2.zero, new Vector2(34f, 34f), Palette.NeonCyan);
                 }
 
                 _queueImages[i] = UiKit.CreateIconImage(queueBar, $"QueueOrb_{i}", null,
                     new Vector2(qX[i], 0f), new Vector2(qSize[i], qSize[i]));
             }
 
-            // Emergency Rescue Booster Pill (shows in queue gap only when Drops <= 3 or Rush Timer <= 15s)
+            // Emergency Rescue Booster Pill
             var emergPill = UiKit.CreateGlassPanel(queueBar, "EmergencyBoostBtn", new Vector2(0.5f, 0.5f),
-                new Vector2(174f, 58f), Palette.Hex("#34D399"), Palette.Hex("#059669"),
-                Palette.FeverGold, new Color(1f, 1f, 1f, 0.55f), 20);
-            emergPill.anchoredPosition = new Vector2(-56f, 0f);
+                new Vector2(180f, 62f), Palette.Hex("#34D399"), Palette.Hex("#059669"),
+                Palette.FeverGold, new Color(1f, 1f, 1f, 0.55f), 22);
+            emergPill.anchoredPosition = new Vector2(-48f, 0f);
             var emergBtn = emergPill.gameObject.AddComponent<UnityEngine.UI.Button>();
             emergBtn.targetGraphic = emergPill.GetComponent<UnityEngine.UI.Image>();
             UiKit.AttachSpringPress(emergPill.gameObject, 0.93f);
             emergBtn.onClick.AddListener(OnEmergencyBoosterPressed);
-            _emergencyBtnLabel = UiKit.CreateTmp(emergPill, "EmergTxt", "+5 DROPS", 20f, FontStyles.Bold, Palette.SpaceDeep,
-                Vector2.zero, new Vector2(160f, 46f));
+            _emergencyBtnLabel = UiKit.CreateTmp(emergPill, "EmergTxt", "+5 DROPS", 21f, FontStyles.Bold, Palette.SpaceDeep,
+                Vector2.zero, new Vector2(166f, 46f));
             _emergencyBtnGo = emergPill.gameObject;
             _emergencyBtnGo.SetActive(false);
 
-            // Goal icon + concise progress ("0/1", "1/1 • 1/2", or "BEST 1200")
+            // Goal icon + readable progress
             _hudBannerGoalIcon = UiKit.CreateIconImage(queueBar, "BannerGoalIcon", SpriteFactory.GetStarSprite(),
-                new Vector2(78f, 0f), new Vector2(72f, 72f));
-            _hudBannerGoalText = UiKit.CreateTmp(queueBar, "BannerGoalTxt", "0/1", 30f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(248f, 0f), new Vector2(256f, 56f), TextAlignmentOptions.Left);
+                new Vector2(82f, 0f), new Vector2(76f, 76f));
+            _hudBannerGoalText = UiKit.CreateTmp(queueBar, "BannerGoalTxt", "0/1", 32f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(256f, 0f), new Vector2(256f, 56f), TextAlignmentOptions.Left);
 
-            // 4. Bottom: Smooth Glass Gear Circle Button (clean gameplay)
-            var gearCircle = UiKit.CreateGlassCircleButton(panel, "BottomSettingsBtn", new Vector2(456f, -876f), 102f,
-                SpriteFactory.GetGearIconSprite(), Palette.NeonCyan, new Vector2(58f, 58f),
+            // 4. Bottom: Big Smooth Glass Gear Circle Button
+            var gearCircle = UiKit.CreateGlassCircleButton(panel, "BottomSettingsBtn", new Vector2(456f, -876f), 110f,
+                SpriteFactory.GetGearIconSprite(), Palette.NeonCyan, new Vector2(64f, 64f),
                 () => GameManager.Instance?.PauseRun());
             var gearRt = gearCircle.GetComponent<RectTransform>();
             gearRt.anchorMin = new Vector2(1f, 0f);
             gearRt.anchorMax = new Vector2(1f, 0f);
             gearRt.pivot = new Vector2(1f, 0f);
-            gearRt.anchoredPosition = new Vector2(-36f, 36f);
+            gearRt.anchoredPosition = new Vector2(-38f, 34f);
 
             _bottomThemeLabel = UiKit.CreateTmp(gearRt, "ThemeLblHidden", "", 1f, FontStyles.Normal, Color.clear,
                 Vector2.zero, new Vector2(1f, 1f));
 
-            // 5. Evolution Bar — Glass Capsule (Auto-fades gracefully during gameplay; tap any orb to inspect!)
+            // 5. Evolution Bar — Spacious Glass Capsule
             var evoBar = UiKit.CreateGlassPanel(panel, "BottomEvolutionBar", new Vector2(0.5f, 0f),
-                new Vector2(1020f, 82f),
-                new Color(0.08f, 0.13f, 0.27f, 0.84f),
-                new Color(0.04f, 0.06f, 0.15f, 0.92f),
-                new Color(0.58f, 0.77f, 1f, 0.22f),
+                new Vector2(996f, 92f),
+                new Color(0.08f, 0.13f, 0.27f, 0.88f),
+                new Color(0.04f, 0.06f, 0.15f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.24f),
                 new Color(1f, 1f, 1f, 0.30f),
-                24, withShadow: true, shadowAlpha: 0.36f);
-            evoBar.anchoredPosition = new Vector2(0f, 148f);
+                26, withShadow: true, shadowAlpha: 0.38f);
+            evoBar.anchoredPosition = new Vector2(0f, 156f);
             _evoBarGroup = evoBar.gameObject.AddComponent<CanvasGroup>();
             _evoBarGroup.alpha = 0.92f;
             _evoWakeUntilTime = Time.unscaledTime + 4.0f;
@@ -655,93 +654,93 @@ namespace CosmosMerge.UI
 
         private RectTransform BuildPausePanel(RectTransform root)
         {
-            var panel = UiKit.CreatePanel(root, "PauseModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.07f, 0.80f));
+            var panel = UiKit.CreatePanel(root, "PauseModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.06f, 0.91f));
             var card = UiKit.CreateGlassPanel(panel, "PauseCard", new Vector2(0.5f, 0.5f),
-                new Vector2(890f, 1140f),
-                new Color(0.09f, 0.14f, 0.30f, 0.92f),
-                new Color(0.035f, 0.055f, 0.145f, 0.96f),
-                new Color(0.22f, 0.74f, 0.97f, 0.40f),
-                new Color(0.70f, 0.95f, 1f, 0.48f), 38, withShadow: true, shadowAlpha: 0.55f);
+                new Vector2(920f, 1200f),
+                new Color(0.08f, 0.13f, 0.28f, 0.98f),
+                new Color(0.03f, 0.05f, 0.13f, 0.99f),
+                new Color(0.22f, 0.74f, 0.97f, 0.45f),
+                new Color(0.70f, 0.95f, 1f, 0.52f), 40, withShadow: true, shadowAlpha: 0.60f);
 
-            var iconTile = UiKit.CreateGlassPanel(card, "SettingsIconTile", new Vector2(0.5f, 0.5f), new Vector2(96f, 96f),
-                new Color(0.08f, 0.24f, 0.40f, 0.90f), new Color(0.04f, 0.12f, 0.24f, 0.96f),
-                Palette.NeonCyan, new Color(0.75f, 0.96f, 1f, 0.55f), 26);
-            iconTile.anchoredPosition = new Vector2(0f, 495f);
+            var iconTile = UiKit.CreateGlassPanel(card, "SettingsIconTile", new Vector2(0.5f, 0.5f), new Vector2(104f, 104f),
+                new Color(0.08f, 0.24f, 0.40f, 0.96f), new Color(0.04f, 0.12f, 0.24f, 0.98f),
+                Palette.NeonCyan, new Color(0.75f, 0.96f, 1f, 0.60f), 28);
+            iconTile.anchoredPosition = new Vector2(0f, 496f);
             UiKit.CreateIconImage(iconTile, "SettingsGearBig", SpriteFactory.GetGearIconSprite(),
-                Vector2.zero, new Vector2(58f, 58f), Palette.NeonCyan);
-            UiKit.CreateTmp(card, "PauseHeading", "SETTINGS", 42f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(0f, 422f), new Vector2(760f, 54f));
+                Vector2.zero, new Vector2(62f, 62f), Palette.NeonCyan);
+            UiKit.CreateTmp(card, "PauseHeading", "SETTINGS", 46f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(0f, 404f), new Vector2(760f, 56f));
 
             // Music: glass row + toggle + slider
-            var musicRow = UiKit.CreateGlassPanel(card, "MusicRowGlass", new Vector2(0.5f, 0.5f), new Vector2(800f, 78f),
-                new Color(0.06f, 0.10f, 0.22f, 0.76f), new Color(0.03f, 0.05f, 0.14f, 0.84f),
-                new Color(0.58f, 0.77f, 1f, 0.16f), new Color(1f, 1f, 1f, 0.22f), 22);
-            musicRow.anchoredPosition = new Vector2(0f, 345f);
+            var musicRow = UiKit.CreateGlassPanel(card, "MusicRowGlass", new Vector2(0.5f, 0.5f), new Vector2(820f, 88f),
+                new Color(0.06f, 0.10f, 0.22f, 0.90f), new Color(0.03f, 0.05f, 0.14f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.18f), new Color(1f, 1f, 1f, 0.24f), 24);
+            musicRow.anchoredPosition = new Vector2(0f, 308f);
             UiKit.CreateIconImage(musicRow, "MusicIcon", SpriteFactory.GetMusicNoteIcon(),
-                new Vector2(-345f, 0f), new Vector2(50f, 50f), Palette.SuccessMint);
+                new Vector2(-352f, 0f), new Vector2(54f, 54f), Palette.SuccessMint);
             var musicBtn = UiKit.CreateGlassButton(musicRow, "MusicToggleBtn", "ON",
                 Palette.Hex("#34D399"), Palette.Hex("#059669"), new Color(0.65f, 1f, 0.85f, 0.5f), Palette.SpaceDeep,
-                new Vector2(-245f, 0f), new Vector2(126f, 54f), () =>
+                new Vector2(-248f, 0f), new Vector2(130f, 58f), () =>
                 {
                     AudioManager.Instance?.ToggleMusicMuted();
                     AudioManager.Instance?.PlayUiClick();
                     RefreshStaticLabels();
-                }, 22f, 18);
+                }, 24f, 20);
             _musicMuteBtnLabel = musicBtn.GetComponentInChildren<TextMeshProUGUI>();
-            _musicSlider = UiKit.CreateSlider(musicRow, "MusicSlider", new Vector2(95f, 0f), new Vector2(450f, 26f),
+            _musicSlider = UiKit.CreateSlider(musicRow, "MusicSlider", new Vector2(102f, 0f), new Vector2(460f, 32f),
                 v => AudioManager.Instance?.SetMusicVolume(v));
 
             // SFX: glass row + slider
-            var sfxRow = UiKit.CreateGlassPanel(card, "SfxRowGlass", new Vector2(0.5f, 0.5f), new Vector2(800f, 78f),
-                new Color(0.06f, 0.10f, 0.22f, 0.76f), new Color(0.03f, 0.05f, 0.14f, 0.84f),
-                new Color(0.58f, 0.77f, 1f, 0.16f), new Color(1f, 1f, 1f, 0.22f), 22);
-            sfxRow.anchoredPosition = new Vector2(0f, 255f);
+            var sfxRow = UiKit.CreateGlassPanel(card, "SfxRowGlass", new Vector2(0.5f, 0.5f), new Vector2(820f, 88f),
+                new Color(0.06f, 0.10f, 0.22f, 0.90f), new Color(0.03f, 0.05f, 0.14f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.18f), new Color(1f, 1f, 1f, 0.24f), 24);
+            sfxRow.anchoredPosition = new Vector2(0f, 206f);
             UiKit.CreateIconImage(sfxRow, "SfxIcon", SpriteFactory.GetSpeakerIcon(),
-                new Vector2(-345f, 0f), new Vector2(50f, 50f), Palette.NeonCyan);
-            _sfxSlider = UiKit.CreateSlider(sfxRow, "SfxSlider", new Vector2(52f, 0f), new Vector2(536f, 26f),
+                new Vector2(-352f, 0f), new Vector2(54f, 54f), Palette.NeonCyan);
+            _sfxSlider = UiKit.CreateSlider(sfxRow, "SfxSlider", new Vector2(56f, 0f), new Vector2(552f, 32f),
                 v => AudioManager.Instance?.SetSfxVolume(v));
 
             // Haptics: glass row + toggle
-            var hapRow = UiKit.CreateGlassPanel(card, "HapticsRowGlass", new Vector2(0.5f, 0.5f), new Vector2(800f, 78f),
-                new Color(0.06f, 0.10f, 0.22f, 0.76f), new Color(0.03f, 0.05f, 0.14f, 0.84f),
-                new Color(0.58f, 0.77f, 1f, 0.16f), new Color(1f, 1f, 1f, 0.22f), 22);
-            hapRow.anchoredPosition = new Vector2(0f, 165f);
+            var hapRow = UiKit.CreateGlassPanel(card, "HapticsRowGlass", new Vector2(0.5f, 0.5f), new Vector2(820f, 88f),
+                new Color(0.06f, 0.10f, 0.22f, 0.90f), new Color(0.03f, 0.05f, 0.14f, 0.94f),
+                new Color(0.58f, 0.77f, 1f, 0.18f), new Color(1f, 1f, 1f, 0.24f), 24);
+            hapRow.anchoredPosition = new Vector2(0f, 104f);
             UiKit.CreateIconImage(hapRow, "HapticsIcon", SpriteFactory.GetVibrationIcon(),
-                new Vector2(-345f, 0f), new Vector2(50f, 50f), Palette.NeonCyan);
-            UiKit.CreateTmp(hapRow, "HapticsLbl", "HAPTIC FEEDBACK", 22f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(-130f, 0f), new Vector2(300f, 40f), TextAlignmentOptions.Left);
+                new Vector2(-352f, 0f), new Vector2(54f, 54f), Palette.NeonCyan);
+            UiKit.CreateTmp(hapRow, "HapticsLbl", "HAPTIC FEEDBACK", 24f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(-120f, 0f), new Vector2(320f, 44f), TextAlignmentOptions.Left);
             var hapBtn = UiKit.CreateGlassButton(hapRow, "HapticsToggleBtn", "ON",
-                new Color(0.11f, 0.20f, 0.38f, 0.90f), new Color(0.05f, 0.09f, 0.20f, 0.94f),
+                new Color(0.11f, 0.20f, 0.38f, 0.92f), new Color(0.05f, 0.09f, 0.20f, 0.96f),
                 Palette.NeonCyan, Palette.NeonCyan,
-                new Vector2(215f, 0f), new Vector2(230f, 54f), () =>
+                new Vector2(226f, 0f), new Vector2(236f, 58f), () =>
                 {
                     if (AudioManager.Instance == null) return;
                     AudioManager.Instance.SetHapticsEnabled(!AudioManager.Instance.HapticsEnabled);
                     AudioManager.Instance.PlayUiClick();
                     RefreshStaticLabels();
-                }, 23f, 18);
+                }, 25f, 20);
             _hapticsBtnLabel = hapBtn.GetComponentInChildren<TextMeshProUGUI>();
 
-            // Theme Switcher with neon highlight outer rim + sleek inner glass surface
-            UiKit.CreateTmp(card, "ThemePickLabel", "WORLD THEME", 23f, FontStyles.Bold, Palette.AccentGold,
-                new Vector2(0f, 94f), new Vector2(680f, 32f));
+            // Theme Switcher
+            UiKit.CreateTmp(card, "ThemePickLabel", "WORLD THEME", 25f, FontStyles.Bold, Palette.AccentGold,
+                new Vector2(0f, 24f), new Vector2(680f, 36f));
 
             var themeDefs = new (string id, string label, string iconPath, Color accent, float x)[]
             {
-                ("planets", "PLANETS", "Cosmic/planet_5", Palette.NeonCyan, -245f),
+                ("planets", "PLANETS", "Cosmic/planet_5", Palette.NeonCyan, -258f),
                 ("fruits", "FRUITS", "Cosmic/Fruits/fruit_2", Palette.SuccessMint, 0f),
-                ("ocean", "OCEAN", "Cosmic/Ocean/ocean_6", Palette.IceBlue, 245f)
+                ("ocean", "OCEAN", "Cosmic/Ocean/ocean_6", Palette.IceBlue, 258f)
             };
             for (int i = 0; i < themeDefs.Length; i++)
             {
                 var td = themeDefs[i];
                 var slot = UiKit.CreateNeonBorderPanel(card, $"Switch_{td.id}", new Vector2(0.5f, 0.5f),
-                    new Vector2(224f, 94f), new Color(0.05f, 0.08f, 0.18f, 0.94f), td.accent, 22);
-                slot.anchoredPosition = new Vector2(td.x, 22f);
+                    new Vector2(240f, 104f), new Color(0.05f, 0.08f, 0.18f, 0.96f), td.accent, 24);
+                slot.anchoredPosition = new Vector2(td.x, -56f);
                 _themeCardBorders[i] = slot.GetComponent<UnityEngine.UI.Image>();
-                UiKit.CreateGlassPanel(slot, "InnerGlass", new Vector2(0.5f, 0.5f), new Vector2(216f, 86f),
-                    new Color(0.12f, 0.18f, 0.36f, 0.65f), new Color(0.04f, 0.06f, 0.15f, 0.85f),
-                    new Color(1f, 1f, 1f, 0.10f), new Color(1f, 1f, 1f, 0.25f), 20);
+                UiKit.CreateGlassPanel(slot, "InnerGlass", new Vector2(0.5f, 0.5f), new Vector2(232f, 96f),
+                    new Color(0.12f, 0.18f, 0.36f, 0.72f), new Color(0.04f, 0.06f, 0.15f, 0.90f),
+                    new Color(1f, 1f, 1f, 0.12f), new Color(1f, 1f, 1f, 0.28f), 22);
 
                 var tBtn = slot.gameObject.AddComponent<UnityEngine.UI.Button>();
                 tBtn.targetGraphic = _themeCardBorders[i];
@@ -750,12 +749,12 @@ namespace CosmosMerge.UI
                 tBtn.onClick.AddListener(() => SwitchThemeFromSettings(capturedId));
 
                 Sprite previewSp = Resources.Load<Sprite>(td.iconPath) ?? SpriteFactory.GetStarSprite();
-                UiKit.CreateIconImage(slot, "ThemeOrb", previewSp, new Vector2(-66f, 0f), new Vector2(56f, 56f));
-                UiKit.CreateTmp(slot, "ThemeLbl", td.label, 19f, FontStyles.Bold, Palette.UiTextPrimary,
-                    new Vector2(28f, 0f), new Vector2(124f, 40f), TextAlignmentOptions.Left);
+                UiKit.CreateIconImage(slot, "ThemeOrb", previewSp, new Vector2(-70f, 0f), new Vector2(62f, 62f));
+                UiKit.CreateTmp(slot, "ThemeLbl", td.label, 21f, FontStyles.Bold, Palette.UiTextPrimary,
+                    new Vector2(30f, 0f), new Vector2(130f, 42f), TextAlignmentOptions.Left);
 
                 var lockImg = UiKit.CreateIconImage(slot, "ThemeLock", SpriteFactory.GetLockIcon(),
-                    new Vector2(82f, 24f), new Vector2(30f, 30f), Palette.AccentGold);
+                    new Vector2(88f, 26f), new Vector2(32f, 32f), Palette.AccentGold);
                 _themeLockIcons[i] = lockImg.gameObject;
                 _themeLockIcons[i].SetActive(false);
             }
@@ -763,50 +762,50 @@ namespace CosmosMerge.UI
             // VIP with crown icon
             var vipSettingsBtn = UiKit.CreateTactile3DButton(card, "SettingsVipBtn", "GO VIP",
                 Palette.Hex("#A855F7"), Palette.Hex("#6B21A8"), Palette.Hex("#4C1D95"),
-                new Color(0.85f, 0.70f, 1f, 0.5f), Palette.FeverGold,
-                new Vector2(0f, -84f), new Vector2(620f, 78f), () =>
+                new Color(0.85f, 0.70f, 1f, 0.55f), Palette.FeverGold,
+                new Vector2(0f, -172f), new Vector2(660f, 84f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     OpenVipModal();
-                }, 28f, withSheen: false);
+                }, 30f, withSheen: false);
             UiKit.CreateIconImage(vipSettingsBtn.GetComponent<RectTransform>(), "VipCrown", SpriteFactory.GetCrownIcon(),
-                new Vector2(-220f, 0f), new Vector2(46f, 46f));
+                new Vector2(-235f, 0f), new Vector2(50f, 50f));
 
             // Continue 3D Tactile CTA
             var resumeBtn = UiKit.CreateTactile3DButton(card, "ResumeButton", "CONTINUE",
                 Palette.Hex("#34D399"), Palette.Hex("#059669"), Palette.Hex("#047857"),
-                new Color(0.43f, 0.95f, 0.75f, 0.65f), Palette.SpaceDeep,
-                new Vector2(0f, -210f), new Vector2(620f, 108f), () =>
+                new Color(0.43f, 0.95f, 0.75f, 0.70f), Palette.SpaceDeep,
+                new Vector2(0f, -296f), new Vector2(660f, 114f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     if (GameManager.Instance != null && GameManager.Instance.State == GameState.Paused)
                         GameManager.Instance.ResumeRun();
-                }, 34f, withSheen: false);
+                }, 36f, withSheen: false);
             UiKit.CreateIconImage(resumeBtn.GetComponent<RectTransform>(), "ResumeArrow", SpriteFactory.GetPlayArrowIcon(),
-                new Vector2(-220f, 0f), new Vector2(44f, 44f), Palette.SpaceDeep);
+                new Vector2(-235f, 0f), new Vector2(48f, 48f), Palette.SpaceDeep);
 
             // Restart & Home smooth glass buttons
             var restartBtn = UiKit.CreateGlassButton(card, "PauseRestartButton", "RESTART",
-                new Color(0.16f, 0.25f, 0.46f, 0.90f), new Color(0.08f, 0.13f, 0.28f, 0.95f),
-                new Color(0.58f, 0.77f, 1f, 0.30f), Palette.UiTextPrimary,
-                new Vector2(-162f, -352f), new Vector2(294f, 84f), () =>
+                new Color(0.16f, 0.25f, 0.46f, 0.92f), new Color(0.08f, 0.13f, 0.28f, 0.96f),
+                new Color(0.58f, 0.77f, 1f, 0.34f), Palette.UiTextPrimary,
+                new Vector2(-170f, -432f), new Vector2(316f, 88f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     GameManager.Instance?.RestartRun();
-                }, 25f, 24);
+                }, 26f, 24);
             UiKit.CreateIconImage(restartBtn.GetComponent<RectTransform>(), "RestartIcon", SpriteFactory.GetRefreshIcon(),
-                new Vector2(-100f, 0f), new Vector2(36f, 36f));
+                new Vector2(-106f, 0f), new Vector2(40f, 40f));
 
             var homeBtn = UiKit.CreateGlassButton(card, "PauseHomeButton", "HOME",
-                new Color(0.12f, 0.18f, 0.35f, 0.90f), new Color(0.05f, 0.08f, 0.18f, 0.95f),
-                new Color(0.58f, 0.77f, 1f, 0.24f), Palette.UiTextPrimary,
-                new Vector2(162f, -352f), new Vector2(294f, 84f), () =>
+                new Color(0.12f, 0.18f, 0.35f, 0.92f), new Color(0.05f, 0.08f, 0.18f, 0.96f),
+                new Color(0.58f, 0.77f, 1f, 0.28f), Palette.UiTextPrimary,
+                new Vector2(170f, -432f), new Vector2(316f, 88f), () =>
                 {
                     _pausePanel.gameObject.SetActive(false);
                     GameManager.Instance?.ReturnToTitle();
-                }, 25f, 24);
+                }, 26f, 24);
             UiKit.CreateIconImage(homeBtn.GetComponent<RectTransform>(), "HomeIcon", SpriteFactory.GetHomeIcon(),
-                new Vector2(-94f, 0f), new Vector2(36f, 36f));
+                new Vector2(-98f, 0f), new Vector2(40f, 40f));
 
             panel.gameObject.SetActive(false);
             return panel;
@@ -846,13 +845,13 @@ namespace CosmosMerge.UI
 
         private RectTransform BuildEndedPanel(RectTransform root)
         {
-            var panel = UiKit.CreatePanel(root, "GameOverModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.07f, 0.80f));
+            var panel = UiKit.CreatePanel(root, "GameOverModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.06f, 0.91f));
             var card = UiKit.CreateGlassPanel(panel, "EndedCard", new Vector2(0.5f, 0.5f),
-                new Vector2(860f, 900f),
-                new Color(0.11f, 0.12f, 0.28f, 0.92f),
-                new Color(0.04f, 0.05f, 0.14f, 0.96f),
-                new Color(1.0f, 0.30f, 0.43f, 0.48f),
-                new Color(1f, 0.72f, 0.78f, 0.50f), 38, withShadow: true, shadowAlpha: 0.55f);
+                new Vector2(890f, 940f),
+                new Color(0.10f, 0.12f, 0.28f, 0.98f),
+                new Color(0.035f, 0.045f, 0.13f, 0.99f),
+                new Color(1.0f, 0.30f, 0.43f, 0.52f),
+                new Color(1f, 0.72f, 0.78f, 0.55f), 40, withShadow: true, shadowAlpha: 0.60f);
 
             var tagPill = UiKit.CreateGlassPanel(card, "EndKicker", new Vector2(0.5f, 0.5f), new Vector2(240f, 38f),
                 new Color(0.32f, 0.08f, 0.14f, 0.85f), new Color(0.18f, 0.04f, 0.08f, 0.92f),
@@ -899,13 +898,13 @@ namespace CosmosMerge.UI
 
         private RectTransform BuildLevelCompletePanel(RectTransform root)
         {
-            var panel = UiKit.CreatePanel(root, "LevelCompleteModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.07f, 0.80f));
+            var panel = UiKit.CreatePanel(root, "LevelCompleteModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.06f, 0.91f));
             var card = UiKit.CreateGlassPanel(panel, "LevelWinCard", new Vector2(0.5f, 0.5f),
-                new Vector2(880f, 940f),
-                new Color(0.09f, 0.14f, 0.30f, 0.92f),
-                new Color(0.035f, 0.055f, 0.145f, 0.96f),
-                new Color(0.98f, 0.75f, 0.14f, 0.48f),
-                new Color(1f, 0.92f, 0.60f, 0.55f), 38, withShadow: true, shadowAlpha: 0.55f);
+                new Vector2(900f, 980f),
+                new Color(0.08f, 0.13f, 0.28f, 0.98f),
+                new Color(0.03f, 0.05f, 0.13f, 0.99f),
+                new Color(0.98f, 0.75f, 0.14f, 0.52f),
+                new Color(1f, 0.92f, 0.60f, 0.55f), 40, withShadow: true, shadowAlpha: 0.60f);
 
             var pill = UiKit.CreateGlassPanel(card, "WinBadge", new Vector2(0.5f, 0.5f), new Vector2(280f, 38f),
                 new Color(0.04f, 0.32f, 0.24f, 0.88f), new Color(0.02f, 0.18f, 0.14f, 0.94f),
@@ -966,13 +965,13 @@ namespace CosmosMerge.UI
 
         private RectTransform BuildVipPanel(RectTransform root)
         {
-            var panel = UiKit.CreatePanel(root, "VipModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.07f, 0.80f));
+            var panel = UiKit.CreatePanel(root, "VipModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.06f, 0.91f));
             var card = UiKit.CreateGlassPanel(panel, "VipCard", new Vector2(0.5f, 0.5f),
-                new Vector2(880f, 960f),
-                new Color(0.12f, 0.11f, 0.28f, 0.94f),
-                new Color(0.04f, 0.05f, 0.14f, 0.97f),
-                new Color(0.98f, 0.75f, 0.14f, 0.48f),
-                new Color(1f, 0.92f, 0.65f, 0.55f), 38, withShadow: true, shadowAlpha: 0.55f);
+                new Vector2(900f, 980f),
+                new Color(0.11f, 0.10f, 0.27f, 0.98f),
+                new Color(0.035f, 0.045f, 0.13f, 0.99f),
+                new Color(0.98f, 0.75f, 0.14f, 0.52f),
+                new Color(1f, 0.92f, 0.65f, 0.55f), 40, withShadow: true, shadowAlpha: 0.60f);
 
             var crownTile = UiKit.CreateGlassPanel(card, "VipModalCrown", new Vector2(0.5f, 0.5f), new Vector2(116f, 116f),
                 Palette.FeverGold, Palette.WarnAmber, Palette.AccentGold, Color.white, 30);
@@ -1814,19 +1813,19 @@ namespace CosmosMerge.UI
             _homeHub?.SetViewportTopOffset(isVip);
             if (isVip)
             {
-                if (_homeTopBar != null) _homeTopBar.anchoredPosition = new Vector2(0f, -82f);
-                if (_hudTopStrip != null) _hudTopStrip.anchoredPosition = new Vector2(0f, -16f);
-                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -122f);
-                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -226f);
-                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -326f);
+                if (_homeTopBar != null) _homeTopBar.anchoredPosition = new Vector2(0f, -78f);
+                if (_hudTopStrip != null) _hudTopStrip.anchoredPosition = new Vector2(0f, -18f);
+                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -128f);
+                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -246f);
+                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -352f);
             }
             else
             {
                 if (_homeTopBar != null) _homeTopBar.anchoredPosition = new Vector2(0f, -142f);
                 if (_hudTopStrip != null) _hudTopStrip.anchoredPosition = new Vector2(0f, -138f);
-                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -242f);
-                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -334f);
-                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -418f);
+                if (_hudPowerDock != null) _hudPowerDock.anchoredPosition = new Vector2(0f, -248f);
+                if (_hudQueueStrip != null) _hudQueueStrip.anchoredPosition = new Vector2(0f, -366f);
+                if (_toastPanel != null) _toastPanel.anchoredPosition = new Vector2(0f, -472f);
             }
         }
 
