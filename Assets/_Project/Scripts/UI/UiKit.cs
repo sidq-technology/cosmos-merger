@@ -69,7 +69,7 @@ namespace CosmosMerge.UI
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
             tmp.text = text;
-            tmp.fontSize = fontSize;
+            tmp.fontSize = (fontSize > 2f && fontSize < 17f) ? 17f : fontSize;
             tmp.fontStyle = style;
             tmp.color = color;
             tmp.alignment = align;
@@ -180,11 +180,11 @@ namespace CosmosMerge.UI
         {
             int r = Mathf.RoundToInt(Mathf.Clamp(diameter * 0.45f, 16f, 54f));
             var rt = CreateGlassPanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(diameter, diameter),
-                new Color(0.11f, 0.16f, 0.33f, 0.90f),
+                new Color(0.11f, 0.16f, 0.33f, 0.88f),
                 new Color(0.04f, 0.07f, 0.17f, 0.94f),
-                new Color(0.58f, 0.77f, 1.0f, 0.25f),
-                new Color(1f, 1f, 1f, 0.36f),
-                r, withShadow: true, shadowAlpha: 0.40f);
+                Palette.GlassStrokeSubtle,
+                Palette.GlassSpecularSubtle,
+                r, withShadow: true, shadowAlpha: 0.36f);
             rt.anchoredPosition = pos;
 
             var btn = rt.gameObject.AddComponent<Button>();
@@ -203,8 +203,8 @@ namespace CosmosMerge.UI
             Vector2 pos, Vector2 size, UnityAction onClick, float fontSize = 26f, int cornerPx = 24)
         {
             var rt = CreateGlassPanel(parent, name, new Vector2(0.5f, 0.5f), size,
-                topCol, botCol, borderCol, new Color(1f, 1f, 1f, 0.36f),
-                cornerPx, withShadow: true, shadowAlpha: 0.38f);
+                topCol, botCol, borderCol, Palette.GlassSpecularSubtle,
+                cornerPx, withShadow: true, shadowAlpha: 0.36f);
             rt.anchoredPosition = pos;
 
             var btn = rt.gameObject.AddComponent<Button>();
@@ -292,6 +292,28 @@ namespace CosmosMerge.UI
             var sp = target.GetComponent<UiSpringPress>();
             if (sp == null) sp = target.AddComponent<UiSpringPress>();
             sp.pressedScale = pressedScale;
+        }
+
+        public static Button CreateToggleSwitch(
+            RectTransform parent, string name, Vector2 pos, float width, float height,
+            Color activeColor, UnityAction onClick, out Image trackImg, out RectTransform knobRt)
+        {
+            var rt = CreateRoundedPanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(width, height),
+                activeColor, Mathf.RoundToInt(height * 0.48f));
+            rt.anchoredPosition = pos;
+            trackImg = rt.GetComponent<Image>();
+
+            float knobSize = height - 14f;
+            knobRt = CreateRoundedPanel(rt, "Knob", new Vector2(0.5f, 0.5f), new Vector2(knobSize, knobSize),
+                Color.white, Mathf.RoundToInt(knobSize * 0.48f));
+            knobRt.anchoredPosition = new Vector2((width - height) * 0.5f, 0f);
+            knobRt.GetComponent<Image>().raycastTarget = false;
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = trackImg;
+            btn.onClick.AddListener(onClick);
+            AttachSpringPress(rt.gameObject, 0.94f);
+            return btn;
         }
     }
 

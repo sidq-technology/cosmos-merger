@@ -8,6 +8,7 @@ namespace CosmosMerge.Core
     [Serializable]
     public class PlayerProgressData
     {
+        public int schemaVersion = 2;
         public int bestScorePlanets;
         public int bestScoreFruits;
         public int bestScoreOcean;
@@ -16,14 +17,19 @@ namespace CosmosMerge.Core
         public List<string> unlockedThemes = new List<string> { "planets" };
         public List<string> discoveredTiers = new List<string>();
         public List<string> unlockedAchievements = new List<string>();
+        public List<int> coinRewardClaimedLevels = new List<int>();
         public int totalMerges;
         public int maxComboReached;
         public int highestUnlockedLevel = 1;
         public List<int> levelStars = new List<int>();
         public long lastDailyClaimUtcTicks;
+        public long vipExpiryUtcTicks;
         public bool hasCompletedFirstDropTutorial;
+        public bool hasAcceptedPrivacyAndAgeGate;
         public bool hapticsEnabled = true;
+        public bool reducedMotion;
         public bool isMusicMuted;
+        public int selectedMusicTrack;
         public float musicVolume = 0.78f;
         public float sfxVolume = 0.88f;
         public bool isVipActive;
@@ -53,13 +59,22 @@ namespace CosmosMerge.Core
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                if (Application.isPlaying) Destroy(gameObject);
+                else DestroyImmediate(gameObject);
                 return;
             }
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if (Application.isPlaying) DontDestroyOnLoad(gameObject);
             LoadLocal();
         }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
+        }
+
+        public void InitializeForTests() => Awake();
 
         private async void Start()
         {
@@ -89,6 +104,29 @@ namespace CosmosMerge.Core
             if (!Data.unlockedThemes.Contains("planets")) Data.unlockedThemes.Add("planets");
             if (Data.discoveredTiers == null) Data.discoveredTiers = new List<string>();
             if (Data.unlockedAchievements == null) Data.unlockedAchievements = new List<string>();
+            if (Data.coinRewardClaimedLevels == null) Data.coinRewardClaimedLevels = new List<int>();
+            if (Data.levelStars == null) Data.levelStars = new List<int>();
+            MigrateSchemaIfNeeded(Data);
+            RefreshVipValidity();
+        }
+
+        public static void MigrateSchemaIfNeeded(PlayerProgressData data)
+        {
+            if (data == null) return;
+            if (data.schemaVersion < 2)
+            {
+                // Preserve already-starred levels as first-clear claimed when upgrading from v1
+                if (data.levelStars != null && data.coinRewardClaimedLevels != null)
+                {
+                    for (int i = 0; i < data.levelStars.Count; i++)
+                    {
+                        int lvl = i + 1;
+                        if (data.levelStars[i] > 0 && !data.coinRewardClaimedLevels.Contains(lvl))
+                            data.coinRewardClaimedLevels.Add(lvl);
+                    }
+                }
+                data.schemaVersion = 2;
+            }
         }
 
         public void SaveLocal(bool alsoSyncCloud = false)
@@ -135,7 +173,7 @@ namespace CosmosMerge.Core
 
         public bool IsThemeUnlocked(string themeId)
         {
-            if (Data.isVipActive || themeId == "planets") return true;
+            if (IsVipActiveNow() || themeId == "planets") return true;
             return Data.unlockedThemes != null && Data.unlockedThemes.Contains(themeId);
         }
 
@@ -158,16 +196,43 @@ namespace CosmosMerge.Core
             return true;
         }
 
-        public void SetVipActive(bool active)
+        private const long VipGraceHours = 48;
+
+        public bool IsVipActiveNow() => IsVipActiveNow(DateTime.UtcNow.Ticks);
+
+        public bool IsVipActiveNow(long nowUtcTicks)
         {
-            if (Data.isVipActive == active) return;
+            if (Data == null || !Data.isVipActive) return false;
+            if (Data.vipExpiryUtcTicks > 0 && nowUtcTicks > Data.vipExpiryUtcTicks + TimeSpan.FromHours(VipGraceHours).Ticks)
+            {
+                Data.isVipActive = false;
+                SaveLocal(false);
+                return false;
+            }
+            return true;
+        }
+
+        public bool RefreshVipValidity() => IsVipActiveNow();
+
+        public void SetVipActive(bool active, long expiryUtcTicks = 0)
+        {
+            bool changed = Data.isVipActive != active || (expiryUtcTicks > 0 && expiryUtcTicks > Data.vipExpiryUtcTicks);
+            if (!changed) return;
             Data.isVipActive = active;
+            if (!active) Data.vipExpiryUtcTicks = 0;
+            else if (expiryUtcTicks > Data.vipExpiryUtcTicks) Data.vipExpiryUtcTicks = expiryUtcTicks;
             SaveLocal(alsoSyncCloud: true);
+        }
+
+        public bool CanAffordCoins(int amount)
+        {
+            if (IsVipActiveNow()) return true;
+            return amount <= 0 || Data.coins >= amount;
         }
 
         public bool SpendCoins(int amount)
         {
-            if (Data.isVipActive) return true;
+            if (IsVipActiveNow()) return true;
             if (amount <= 0) return true;
             if (Data.coins < amount) return false;
             Data.coins -= amount;
@@ -215,7 +280,8 @@ namespace CosmosMerge.Core
             return StarChestCoinReward;
         }
 
-        public void RecordLevelWin(int levelNumber, int starsEarned, int coinReward)
+        /// <summary>Records level completion; grants level coinReward ONLY on first clear to prevent replay coin farming.</summary>
+        public int RecordLevelWin(int levelNumber, int starsEarned, int coinReward)
         {
             starsEarned = Mathf.Clamp(starsEarned, 1, 3);
             if (Data.levelStars == null) Data.levelStars = new List<int>();
@@ -233,9 +299,31 @@ namespace CosmosMerge.Core
             if (levelNumber >= 15)
                 UnlockTheme("ocean");
 
-            Data.coins += Mathf.Max(0, coinReward);
+            if (Data.coinRewardClaimedLevels == null) Data.coinRewardClaimedLevels = new List<int>();
+            int awarded = 0;
+            if (!Data.coinRewardClaimedLevels.Contains(levelNumber))
+            {
+                Data.coinRewardClaimedLevels.Add(levelNumber);
+                awarded = Mathf.Max(0, coinReward);
+                Data.coins += awarded;
+            }
+
             Data.levelsCompletedTotal++;
             SaveLocal(alsoSyncCloud: true);
+            return awarded;
+        }
+
+        public void SetPrivacyAndAgeAccepted(bool accepted)
+        {
+            Data.hasAcceptedPrivacyAndAgeGate = accepted;
+            SaveLocal(alsoSyncCloud: true);
+        }
+
+        public void ResetAllProgress()
+        {
+            PlayerPrefs.DeleteKey(PrefsKey);
+            Data = new PlayerProgressData { schemaVersion = 2 };
+            SaveLocal(alsoSyncCloud: false);
         }
 
         public bool HasAchievement(string achievementId)
@@ -279,6 +367,12 @@ namespace CosmosMerge.Core
             SaveLocal(alsoSyncCloud: false);
         }
 
+        public void SetReducedMotion(bool enabled)
+        {
+            Data.reducedMotion = enabled;
+            SaveLocal(alsoSyncCloud: false);
+        }
+
         private async Task SyncFromCloudIfEnabledAsync()
         {
             try
@@ -287,28 +381,69 @@ namespace CosmosMerge.Core
                 var cloudData = await PlayerSave.LoadAsync<PlayerProgressData>(null);
                 if (cloudData == null) return;
 
-                // Merge conservatively so offline progress is never overwritten
-                Data.bestScorePlanets = Mathf.Max(Data.bestScorePlanets, cloudData.bestScorePlanets);
-                Data.bestScoreFruits = Mathf.Max(Data.bestScoreFruits, cloudData.bestScoreFruits);
-                Data.coins = Mathf.Max(Data.coins, cloudData.coins);
-                Data.isVipActive = Data.isVipActive || cloudData.isVipActive;
-
-                if (cloudData.unlockedThemes != null)
-                {
-                    foreach (var t in cloudData.unlockedThemes)
-                        if (!Data.unlockedThemes.Contains(t)) Data.unlockedThemes.Add(t);
-                }
-                if (cloudData.discoveredTiers != null)
-                {
-                    foreach (var d in cloudData.discoveredTiers)
-                        if (!Data.discoveredTiers.Contains(d)) Data.discoveredTiers.Add(d);
-                }
-
+                MergeCloudProgress(Data, cloudData);
+                RefreshVipValidity();
                 SaveLocal(alsoSyncCloud: false);
             }
             catch
             {
                 // Offline-safe: ignore cloud errors
+            }
+        }
+
+        /// <summary>Merges all progression, scores, stars, achievements, and claims conservatively without regressing either device.</summary>
+        public static void MergeCloudProgress(PlayerProgressData local, PlayerProgressData cloud)
+        {
+            if (local == null || cloud == null) return;
+            MigrateSchemaIfNeeded(local);
+            MigrateSchemaIfNeeded(cloud);
+
+            local.bestScorePlanets = Mathf.Max(local.bestScorePlanets, cloud.bestScorePlanets);
+            local.bestScoreFruits = Mathf.Max(local.bestScoreFruits, cloud.bestScoreFruits);
+            local.bestScoreOcean = Mathf.Max(local.bestScoreOcean, cloud.bestScoreOcean);
+            local.coins = Mathf.Max(local.coins, cloud.coins);
+            local.totalMerges = Mathf.Max(local.totalMerges, cloud.totalMerges);
+            local.maxComboReached = Mathf.Max(local.maxComboReached, cloud.maxComboReached);
+            local.highestUnlockedLevel = Mathf.Max(local.highestUnlockedLevel, cloud.highestUnlockedLevel);
+            local.claimedStarChests = Mathf.Max(local.claimedStarChests, cloud.claimedStarChests);
+            local.levelsCompletedTotal = Mathf.Max(local.levelsCompletedTotal, cloud.levelsCompletedTotal);
+            local.gamesPlayed = Mathf.Max(local.gamesPlayed, cloud.gamesPlayed);
+            if (cloud.lastDailyClaimUtcTicks > local.lastDailyClaimUtcTicks)
+                local.lastDailyClaimUtcTicks = cloud.lastDailyClaimUtcTicks;
+
+            local.isVipActive = local.isVipActive || cloud.isVipActive;
+            if (cloud.vipExpiryUtcTicks > local.vipExpiryUtcTicks)
+                local.vipExpiryUtcTicks = cloud.vipExpiryUtcTicks;
+            local.hasCompletedFirstDropTutorial = local.hasCompletedFirstDropTutorial || cloud.hasCompletedFirstDropTutorial;
+            local.hasAcceptedPrivacyAndAgeGate = local.hasAcceptedPrivacyAndAgeGate || cloud.hasAcceptedPrivacyAndAgeGate;
+            local.reducedMotion = local.reducedMotion || cloud.reducedMotion;
+
+            MergeIntListMax(ref local.levelStars, cloud.levelStars);
+            MergeSetUnion(ref local.unlockedThemes, cloud.unlockedThemes);
+            MergeSetUnion(ref local.discoveredTiers, cloud.discoveredTiers);
+            MergeSetUnion(ref local.unlockedAchievements, cloud.unlockedAchievements);
+            MergeSetUnion(ref local.coinRewardClaimedLevels, cloud.coinRewardClaimedLevels);
+            local.schemaVersion = Mathf.Max(local.schemaVersion, 2);
+        }
+
+        private static void MergeIntListMax(ref List<int> dst, List<int> src)
+        {
+            if (src == null) return;
+            if (dst == null) dst = new List<int>();
+            for (int i = 0; i < src.Count; i++)
+            {
+                while (dst.Count <= i) dst.Add(0);
+                if (src[i] > dst[i]) dst[i] = src[i];
+            }
+        }
+
+        private static void MergeSetUnion<T>(ref List<T> dst, List<T> src)
+        {
+            if (src == null) return;
+            if (dst == null) dst = new List<T>();
+            for (int i = 0; i < src.Count; i++)
+            {
+                if (!dst.Contains(src[i])) dst.Add(src[i]);
             }
         }
 

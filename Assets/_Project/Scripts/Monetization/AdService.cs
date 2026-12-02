@@ -21,6 +21,15 @@ namespace CosmosMerge.Monetization
         [Header("Frequency Capping")]
         [SerializeField] private float minSecondsBetweenInterstitials = 120f;
 
+        [Serializable]
+        private class AdRuntimeConfigDto
+        {
+            public string appKey;
+            public string rewardedAdUnitId;
+            public string interstitialAdUnitId;
+            public string bannerAdUnitId;
+        }
+
         private LevelPlayRewardedAd _rewardedAd;
         private LevelPlayInterstitialAd _interstitialAd;
         private LevelPlayBannerAd _bannerAd;
@@ -38,6 +47,26 @@ namespace CosmosMerge.Monetization
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
+            ApplyRuntimeConfigOverrides();
+        }
+
+        private void ApplyRuntimeConfigOverrides()
+        {
+            var asset = Resources.Load<TextAsset>("Config/AdRuntimeConfig");
+            if (asset == null || string.IsNullOrWhiteSpace(asset.text)) return;
+            try
+            {
+                var cfg = JsonUtility.FromJson<AdRuntimeConfigDto>(asset.text);
+                if (cfg == null) return;
+                if (!string.IsNullOrWhiteSpace(cfg.appKey)) appKey = cfg.appKey.Trim();
+                if (!string.IsNullOrWhiteSpace(cfg.rewardedAdUnitId)) rewardedAdUnitId = cfg.rewardedAdUnitId.Trim();
+                if (!string.IsNullOrWhiteSpace(cfg.interstitialAdUnitId)) interstitialAdUnitId = cfg.interstitialAdUnitId.Trim();
+                if (!string.IsNullOrWhiteSpace(cfg.bannerAdUnitId)) bannerAdUnitId = cfg.bannerAdUnitId.Trim();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[AdService] Failed reading AdRuntimeConfig: {e.Message}");
+            }
         }
 
         private void Update()
@@ -133,7 +162,7 @@ namespace CosmosMerge.Monetization
 
         public void ShowInterstitialIfReady(string placement)
         {
-            if (SaveService.Instance != null && SaveService.Instance.Data.isVipActive)
+            if (SaveService.Instance != null && SaveService.Instance.IsVipActiveNow())
                 return;
 
             if (Time.realtimeSinceStartup - _lastInterstitialTime < minSecondsBetweenInterstitials)
@@ -154,7 +183,7 @@ namespace CosmosMerge.Monetization
         public void SetBannerVisible(bool visible)
         {
             _bannerVisibleWanted = visible;
-            bool vip = SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+            bool vip = SaveService.Instance != null && SaveService.Instance.IsVipActiveNow();
             if (!visible || vip)
             {
                 _bannerAd?.HideAd();
@@ -218,7 +247,7 @@ namespace CosmosMerge.Monetization
             _bannerAd.OnAdLoaded += OnBannerLoaded;
             _bannerAd.OnAdLoadFailed += OnBannerLoadFailed;
             _bannerAd.OnAdImpressionDataReady += OnImpressionDataReady;
-            if (_bannerVisibleWanted && (SaveService.Instance == null || !SaveService.Instance.Data.isVipActive))
+            if (_bannerVisibleWanted && (SaveService.Instance == null || !SaveService.Instance.IsVipActiveNow()))
             {
                 _bannerAd.LoadAd();
                 _bannerAd.ShowAd();
@@ -227,7 +256,7 @@ namespace CosmosMerge.Monetization
 
         private void OnBannerLoaded(LevelPlayAdInfo adInfo)
         {
-            bool vip = SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+            bool vip = SaveService.Instance != null && SaveService.Instance.IsVipActiveNow();
             if (_bannerVisibleWanted && !vip) _bannerAd?.ShowAd();
             else _bannerAd?.HideAd();
         }
@@ -255,13 +284,18 @@ namespace CosmosMerge.Monetization
             Invoke(nameof(LoadRewarded), 30f);
         }
 
-        private void OnRewardedDisplayed(LevelPlayAdInfo adInfo) => Debug.Log("[AdService] Rewarded displayed.");
+        private void OnRewardedDisplayed(LevelPlayAdInfo adInfo)
+        {
+            Debug.Log("[AdService] Rewarded displayed.");
+            EnqueueMainThread(() => GameManager.Instance?.SetAdPresenting(true));
+        }
 
         private void OnRewardedDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error)
         {
             Debug.LogWarning($"[AdService] Rewarded display failed: {error.ErrorMessage}");
             EnqueueMainThread(() =>
             {
+                GameManager.Instance?.SetAdPresenting(false);
                 var cb = _pendingRewardCallback;
                 _pendingRewardCallback = null;
                 cb?.Invoke(false);
@@ -285,6 +319,7 @@ namespace CosmosMerge.Monetization
         {
             EnqueueMainThread(() =>
             {
+                GameManager.Instance?.SetAdPresenting(false);
                 if (!_rewardEarnedInCurrentShow && _pendingRewardCallback != null)
                 {
                     var cb = _pendingRewardCallback;
@@ -309,19 +344,28 @@ namespace CosmosMerge.Monetization
         private void OnInterstitialDisplayed(LevelPlayAdInfo adInfo)
         {
             _lastInterstitialTime = Time.realtimeSinceStartup;
+            EnqueueMainThread(() => GameManager.Instance?.SetAdPresenting(true));
         }
 
         private void OnInterstitialDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error)
         {
             Debug.LogWarning($"[AdService] Interstitial display failed: {error.ErrorMessage}");
-            LoadInterstitial();
+            EnqueueMainThread(() =>
+            {
+                GameManager.Instance?.SetAdPresenting(false);
+                LoadInterstitial();
+            });
         }
 
         private void OnInterstitialClicked(LevelPlayAdInfo adInfo) { }
 
         private void OnInterstitialClosed(LevelPlayAdInfo adInfo)
         {
-            LoadInterstitial();
+            EnqueueMainThread(() =>
+            {
+                GameManager.Instance?.SetAdPresenting(false);
+                LoadInterstitial();
+            });
         }
 
         private void OnInterstitialInfoChanged(LevelPlayAdInfo adInfo) { }

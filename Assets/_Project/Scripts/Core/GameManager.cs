@@ -60,6 +60,7 @@ namespace CosmosMerge.Core
         public int SecondaryTargetsReached { get; private set; }
         public int FrozenOrbsMelted { get; private set; }
         public int LastEarnedStars { get; private set; }
+        public int LastEarnedCoins { get; private set; }
         public float BaseJarHalfWidth { get; private set; } = 2.35f;
 
         public int DropsRemaining => (Mode == GameMode.AdventureLevel && ActiveLevel != null && ActiveLevel.maxDrops > 0)
@@ -100,16 +101,23 @@ namespace CosmosMerge.Core
         private float _feverUntilTime = -10f;
         private bool _wasFeverActive;
         private bool _waitingOutOfMovesCheck;
+        private bool _isAdPresenting;
+        private GameState _stateBeforeAd = GameState.Title;
         private PhysicsMaterial2D _orbPhysicsMaterial;
 
         private void Awake()
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                SafeDestroy(gameObject);
                 return;
             }
             Instance = this;
+            if (Application.isPlaying)
+            {
+                Application.targetFrameRate = 60;
+                QualitySettings.vSyncCount = 0;
+            }
             BaseJarHalfWidth = jarHalfWidth;
 
             _campaignLevels.Clear();
@@ -120,6 +128,26 @@ namespace CosmosMerge.Core
                 friction = 0.35f,
                 bounciness = 0.16f
             };
+        }
+
+        public void InitializeForTests()
+        {
+            Awake();
+            EnsureDefaultThemesInMemory();
+        }
+
+        public void SetObjectiveProgressForTests(int primary, int secondary, int frozenMelted = 0)
+        {
+            LevelTargetsReached = primary;
+            SecondaryTargetsReached = secondary;
+            FrozenOrbsMelted = frozenMelted;
+        }
+
+        private static void SafeDestroy(UnityEngine.Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Destroy(obj);
+            else DestroyImmediate(obj);
         }
 
         private void Start()
@@ -177,9 +205,116 @@ namespace CosmosMerge.Core
 
             if (Time.time - Mathf.Max(_lastDropTime, _lastMergeTime) > 2.2f)
             {
-                _waitingOutOfMovesCheck = false;
-                if (LevelTargetsReached < ActiveLevel.targetCount)
+                if (IsCurrentObjectiveComplete())
+                {
+                    _waitingOutOfMovesCheck = false;
+                    CompleteActiveLevel();
+                }
+                else if (HasActiveCascadeMovement())
+                {
+                    // Keep waiting briefly while orbs are still actively falling/merging
+                    _waitingOutOfMovesCheck = true;
+                }
+                else
+                {
+                    _waitingOutOfMovesCheck = false;
                     TriggerGameOver();
+                }
+            }
+        }
+
+        private bool HasActiveCascadeMovement()
+        {
+            for (int i = 0; i < _activeItems.Count; i++)
+            {
+                var item = _activeItems[i];
+                if (item == null || !item.HasBeenDropped) continue;
+                var rb = item.GetComponent<Rigidbody2D>();
+                if (rb != null && rb.linearVelocity.sqrMagnitude > 0.12f)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Evaluates the full objective predicate (including DualTarget secondary counts & MeltCryoIce).</summary>
+        public bool IsCurrentObjectiveComplete()
+        {
+            if (Mode != GameMode.AdventureLevel || ActiveLevel == null) return false;
+            if (ActiveLevel.objectiveKind == ObjectiveKind.MeltCryoIce)
+            {
+                int remainingFrozen = 0;
+                for (int i = 0; i < _activeItems.Count; i++)
+                {
+                    if (_activeItems[i] != null && _activeItems[i].IsFrozen)
+                        remainingFrozen++;
+                }
+                return FrozenOrbsMelted >= ActiveLevel.targetCount || remainingFrozen == 0;
+            }
+
+            bool primaryDone = LevelTargetsReached >= ActiveLevel.targetCount;
+            bool secondaryDone = ActiveLevel.objectiveKind != ObjectiveKind.DualTarget ||
+                                 SecondaryTargetsReached >= ActiveLevel.secondaryTargetCount;
+            return primaryDone && secondaryDone;
+        }
+
+        /// <summary>Returns true if at least one active orb pair in the jar can still merge (same tier, non-frozen, non-stone, reasonably close or moving).</summary>
+        public bool HasAnyLegalMergeRemaining()
+        {
+            for (int i = 0; i < _activeItems.Count; i++)
+            {
+                var a = _activeItems[i];
+                if (a == null || !a.HasBeenDropped || a.IsStoneBlocker || a.IsFrozen) continue;
+                var rbA = a.GetComponent<Rigidbody2D>();
+                if (rbA != null && rbA.linearVelocity.sqrMagnitude > 0.08f)
+                    return true; // Orbs are still actively settling/cascading
+
+                for (int j = i + 1; j < _activeItems.Count; j++)
+                {
+                    var b = _activeItems[j];
+                    if (b == null || !b.HasBeenDropped || b.IsStoneBlocker || b.IsFrozen) continue;
+                    if (a.TierIndex == b.TierIndex)
+                    {
+                        float maxReach = (a.TierData.radius + b.TierData.radius) * 1.45f;
+                        if (Vector2.Distance(a.transform.position, b.transform.position) <= maxReach)
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        public void SetAdPresenting(bool presenting)
+        {
+            _isAdPresenting = presenting;
+            if (presenting)
+            {
+                _stateBeforeAd = State;
+                if (State == GameState.Playing)
+                    Time.timeScale = 0f;
+            }
+            else
+            {
+                Time.timeScale = State == GameState.Paused ? 0f : 1f;
+            }
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                SaveService.Instance?.SaveLocal(false);
+                if (State == GameState.Playing && !_isAdPresenting)
+                    PauseRun();
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                SaveService.Instance?.SaveLocal(false);
+                if (State == GameState.Playing && !_isAdPresenting)
+                    PauseRun();
             }
         }
 
@@ -459,7 +594,6 @@ namespace CosmosMerge.Core
             if (SaveService.Instance != null)
             {
                 SaveService.Instance.Data.gamesPlayed++;
-                SaveService.Instance.Data.coins += Mathf.Max(1, Score / 50);
                 SaveService.Instance.TrySetBestScore(ActiveTheme.themeId, Score);
                 SaveService.Instance.SaveLocal(alsoSyncCloud: true);
             }
@@ -489,8 +623,9 @@ namespace CosmosMerge.Core
                 OnLevelProgressChanged?.Invoke();
             }
 
-            // Clear upper 35% of the jar so the player gets breathing room
+            // Clear upper 35% of the jar so the player gets breathing room (accounting for thawed Cryo targets)
             float clearAboveY = Mathf.Lerp(jarBottomY, dangerLineY, 0.45f);
+            bool anyThawed = false;
             for (int i = _activeItems.Count - 1; i >= 0; i--)
             {
                 var item = _activeItems[i];
@@ -501,7 +636,12 @@ namespace CosmosMerge.Core
                 }
                 if (item.transform.position.y >= clearAboveY)
                 {
-                    item.SetFrozen(false);
+                    if (item.IsFrozen)
+                    {
+                        item.SetFrozen(false);
+                        FrozenOrbsMelted++;
+                        anyThawed = true;
+                    }
                     vfxController?.PlayBurst(item.transform.position, item.TierData.primaryColor, 10, 0.9f);
                     RemoveItem(item);
                     Destroy(item.gameObject);
@@ -510,6 +650,12 @@ namespace CosmosMerge.Core
 
             dangerLineDetector?.ResetTimer();
             SetState(GameState.Playing);
+            if (anyThawed)
+                OnLevelProgressChanged?.Invoke();
+            EvaluateLevelObjective(-1);
+            if (State != GameState.Playing)
+                return true;
+
             if (dropController != null && !dropController.HasPendingItem && CanSpawnAnotherDrop())
                 dropController.PrepareNextItem(PopAndRollNextTier());
             AudioManager.Instance?.PlayDiscoverySting();
@@ -718,7 +864,11 @@ namespace CosmosMerge.Core
             {
                 SaveService.Instance.Data.gamesPlayed++;
                 SaveService.Instance.TrySetBestScore(ActiveTheme.themeId, Score);
-                SaveService.Instance.RecordLevelWin(ActiveLevel.levelNumber, stars, ActiveLevel.coinReward);
+                LastEarnedCoins = SaveService.Instance.RecordLevelWin(ActiveLevel.levelNumber, stars, ActiveLevel.coinReward);
+            }
+            else
+            {
+                LastEarnedCoins = 0;
             }
 
             AchievementsAndLeaderboardService.Instance?.RecordLevelCleared(ActiveLevel.levelNumber);
@@ -781,10 +931,15 @@ namespace CosmosMerge.Core
 
         private void EnsureQueueFilled()
         {
-            int maxDrop = Mathf.Min(3, ActiveTheme != null ? ActiveTheme.MaxTierIndex : 3);
+            var (minDrop, maxDrop) = Mode == GameMode.AdventureLevel
+                ? LevelConfig.GetDropTierRange(ActiveLevel)
+                : (0, 3);
+            int maxAllowed = ActiveTheme != null ? ActiveTheme.MaxTierIndex : 4;
+            minDrop = Mathf.Clamp(minDrop, 0, maxAllowed);
+            maxDrop = Mathf.Clamp(maxDrop, minDrop, maxAllowed);
             while (_upcomingQueue.Count < 3)
             {
-                _upcomingQueue.Add(UnityEngine.Random.Range(0, maxDrop + 1));
+                _upcomingQueue.Add(UnityEngine.Random.Range(minDrop, maxDrop + 1));
             }
         }
 
@@ -798,16 +953,23 @@ namespace CosmosMerge.Core
         private void SetState(GameState newState)
         {
             State = newState;
-            Screen.sleepTimeout = newState == GameState.Playing
-                ? SleepTimeout.NeverSleep
-                : SleepTimeout.SystemSetting;
+            if (Application.isPlaying)
+            {
+                Screen.sleepTimeout = newState == GameState.Playing
+                    ? SleepTimeout.NeverSleep
+                    : SleepTimeout.SystemSetting;
+            }
             OnStateChanged?.Invoke(State);
         }
 
         private void OnDestroy()
         {
             if (Instance == this)
-                Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            {
+                if (Application.isPlaying)
+                    Screen.sleepTimeout = SleepTimeout.SystemSetting;
+                Instance = null;
+            }
         }
 
         private void ClearAllItems()
@@ -817,7 +979,7 @@ namespace CosmosMerge.Core
                 if (_activeItems[i] != null)
                 {
                     _activeItems[i].gameObject.SetActive(false);
-                    Destroy(_activeItems[i].gameObject);
+                    SafeDestroy(_activeItems[i].gameObject);
                 }
             }
             _activeItems.Clear();

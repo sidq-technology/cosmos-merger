@@ -164,7 +164,7 @@ namespace CosmosMerge.Monetization
             }
 
             if (SaveService.Instance != null && hasActiveSub)
-                SaveService.Instance.SetVipActive(true);
+                SaveService.Instance.SetVipActive(true, DateTime.UtcNow.AddDays(32).Ticks);
             else if (_vipProduct != null)
                 _store.CheckEntitlement(_vipProduct);
         }
@@ -188,8 +188,8 @@ namespace CosmosMerge.Monetization
 
                 if (SaveService.Instance != null)
                 {
-                    // Persist entitlement BEFORE ConfirmPurchase
-                    SaveService.Instance.SetVipActive(true);
+                    // Persist entitlement BEFORE ConfirmPurchase with local renewal window + grace period
+                    SaveService.Instance.SetVipActive(true, DateTime.UtcNow.AddDays(32).Ticks);
                 }
             }
 
@@ -233,11 +233,18 @@ namespace CosmosMerge.Monetization
             if (entitlement == null || entitlement.Product == null) return;
             if (entitlement.Product.definition.id != VipMonthlyProductId) return;
 
+            if (SaveService.Instance == null) return;
+            if (entitlement.Status == EntitlementStatus.Unknown)
+            {
+                // Expire automatically once local billing window + grace elapses
+                SaveService.Instance.RefreshVipValidity();
+                return;
+            }
+
             bool active = entitlement.Status == EntitlementStatus.FullyEntitled ||
                           entitlement.Status == EntitlementStatus.EntitledButNotFinished;
-
-            if (SaveService.Instance != null && entitlement.Status != EntitlementStatus.Unknown)
-                SaveService.Instance.SetVipActive(active);
+            long expiryTicks = active ? DateTime.UtcNow.AddDays(32).Ticks : 0;
+            SaveService.Instance.SetVipActive(active, expiryTicks);
         }
 
         private static bool OrderContainsVip(Order order)

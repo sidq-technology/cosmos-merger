@@ -25,6 +25,34 @@ namespace CosmosMerge.Core
             return sprite;
         }
 
+        /// <summary>Loads or synthesizes the orb sprite by tier index and themeId.</summary>
+        public static Sprite GetTierSprite(int tierIndex, string themeId)
+        {
+            string normTheme = string.IsNullOrEmpty(themeId) ? "planets" : themeId;
+            int idx = Mathf.Clamp(tierIndex, 0, 10);
+            string cacheKey = $"tier_res_{normTheme}_{idx}";
+            if (Cache.TryGetValue(cacheKey, out var cached) && cached != null)
+                return cached;
+
+            string resPath = normTheme == "fruits"
+                ? $"Cosmic/Fruits/fruit_{idx}"
+                : (normTheme == "ocean" ? $"Cosmic/Ocean/ocean_{idx}" : $"Cosmic/planet_{idx}");
+            var sp = Resources.Load<Sprite>(resPath);
+            if (sp != null)
+            {
+                Cache[cacheKey] = sp;
+                return sp;
+            }
+
+            var theme = normTheme == "fruits"
+                ? GameManager.CreateFruitsThemeRuntime()
+                : (normTheme == "ocean" ? GameManager.CreateOceanThemeRuntime() : GameManager.CreatePlanetsThemeRuntime());
+            sp = GetTierSprite(normTheme, theme.GetTier(idx));
+            UnityEngine.Object.DestroyImmediate(theme);
+            Cache[cacheKey] = sp;
+            return sp;
+        }
+
         public static Sprite GetCircleSprite(string key, Color primary, Color accent)
         {
             if (Cache.TryGetValue(key, out var cached) && cached != null)
@@ -278,10 +306,12 @@ namespace CosmosMerge.Core
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
                     if (r > 1f) { px[y * size + x] = Color.clear; continue; }
                     float ang = Mathf.Atan2(ny, nx);
-                    float facet = Mathf.Abs(Mathf.Sin(ang * 6f + r * 3f)) * 0.35f;
-                    float rim = Mathf.Pow(r, 2.2f);
-                    Color c = Color.Lerp(Palette.IceBlue, Color.white, rim * 0.5f + facet * 0.4f);
-                    c.a = Mathf.Clamp01((0.28f + rim * 0.55f + facet * 0.2f) * Mathf.Clamp01((1f - r) * 18f));
+                    float facet = Mathf.Pow(Mathf.Abs(Mathf.Sin(ang * 6f + r * 2.2f)), 1.6f) * 0.48f;
+                    float spoke = Mathf.Exp(-Mathf.Abs(Mathf.Sin(ang * 3f)) * 9f) * Mathf.Clamp01(1f - r * 0.65f);
+                    float rim = Mathf.Pow(r, 2.0f);
+                    float ring = Mathf.Exp(-Mathf.Pow((r - 0.90f) * 14f, 2f)) * 0.75f;
+                    Color c = Color.Lerp(Palette.IceBlue, Color.white, Mathf.Clamp01(rim * 0.45f + facet * 0.55f + spoke * 0.55f + ring * 0.5f));
+                    c.a = Mathf.Clamp01((0.30f + rim * 0.52f + facet * 0.24f + spoke * 0.34f + ring * 0.42f) * Mathf.Clamp01((1f - r) * 18f));
                     px[y * size + x] = c;
                 }
             }
@@ -1335,17 +1365,17 @@ namespace CosmosMerge.Core
             float half = (size - 1) * 0.5f;
 
             Color darkCol = themeId == "fruits"
-                ? Palette.Hex("#2E1005")
-                : (themeId == "ocean" ? Palette.Hex("#083344") : Palette.Hex("#1E293B"));
+                ? Palette.Hex("#240C03")
+                : (themeId == "ocean" ? Palette.Hex("#052330") : Palette.Hex("#0B1120"));
             Color midCol = themeId == "fruits"
                 ? Palette.Hex("#78350F")
-                : (themeId == "ocean" ? Palette.Hex("#0E7490") : Palette.Hex("#475569"));
+                : (themeId == "ocean" ? Palette.Hex("#0E7490") : Palette.Hex("#334155"));
             Color lightCol = themeId == "fruits"
-                ? Palette.Hex("#B45309")
-                : (themeId == "ocean" ? Palette.Hex("#22D3EE") : Palette.Hex("#CBD5E1"));
-            Color crackGlow = clampedHp == 1 ? Palette.FeverGold : Palette.Hex("#0F172A");
+                ? Palette.Hex("#D97706")
+                : (themeId == "ocean" ? Palette.Hex("#38BDF8") : Palette.Hex("#CBD5E1"));
+            Color crackGlow = clampedHp == 1 ? Palette.FeverGold : Palette.Hex("#020617");
 
-            Vector3 lDir = new Vector3(-0.48f, 0.56f, 0.68f).normalized;
+            Vector3 lDir = new Vector3(-0.52f, 0.58f, 0.62f).normalized;
             for (int y = 0; y < size; y++)
             {
                 float ny = (y - half) / (half * 0.88f);
@@ -1353,27 +1383,29 @@ namespace CosmosMerge.Core
                 {
                     float nx = (x - half) / (half * 0.88f);
                     float ang = Mathf.Atan2(ny, nx);
-                    float rockJitter = 0.045f * Mathf.Sin(ang * 5f + 0.7f) + 0.03f * Mathf.Cos(ang * 8f);
+                    float rockJitter = 0.055f * Mathf.Sin(ang * 5f + 0.7f) + 0.035f * Mathf.Cos(ang * 8f);
                     float r = Mathf.Sqrt(nx * nx + ny * ny) - rockJitter;
-                    float alpha = AaMask(r - 0.94f, 0.038f);
+                    float alpha = AaMask(r - 0.94f, 0.036f);
                     if (alpha <= 0f)
                     {
                         px[y * size + x] = Color.clear;
                         continue;
                     }
 
+                    float bump = Mathf.PerlinNoise(nx * 4.5f + 4.2f, ny * 4.5f + 1.9f) * 0.45f
+                               + Mathf.PerlinNoise(nx * 10.2f + 1.1f, ny * 10.2f + 7.4f) * 0.25f;
                     float r2 = Mathf.Min(0.98f, nx * nx + ny * ny);
-                    float nz = Mathf.Sqrt(Mathf.Clamp01(1f - r2 * 0.92f));
-                    Vector3 n = new Vector3(nx, ny, nz).normalized;
+                    float nz = Mathf.Sqrt(Mathf.Clamp01(1f - r2 * 0.88f));
+                    Vector3 n = new Vector3(nx + (bump - 0.35f) * 0.55f, ny + (bump - 0.35f) * 0.55f, nz).normalized;
                     float diff = Mathf.Clamp01(Vector3.Dot(n, lDir));
-                    float fresnel = Mathf.Pow(1f - nz, 2.2f);
-                    float noise = Mathf.PerlinNoise(nx * 5.2f + 4.2f, ny * 5.2f + 1.9f);
-                    float pitA = Mathf.Clamp01((0.18f - Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.32f, 0.24f))) * 7f);
-                    float pitB = Mathf.Clamp01((0.14f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.36f, -0.22f))) * 8f);
-                    float shade = Mathf.Clamp01(diff * 0.72f + noise * 0.28f - pitA * 0.35f - pitB * 0.30f);
+                    float fresnel = Mathf.Pow(1f - nz, 2.0f);
+                    float pitA = Mathf.Clamp01((0.20f - Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.30f, 0.22f))) * 7f);
+                    float pitB = Mathf.Clamp01((0.16f - Vector2.Distance(new Vector2(nx, ny), new Vector2(0.34f, -0.22f))) * 8f);
+                    float pitC = Mathf.Clamp01((0.14f - Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.08f, -0.44f))) * 8f);
+                    float shade = Mathf.Clamp01(diff * 0.78f + bump * 0.34f - pitA * 0.48f - pitB * 0.42f - pitC * 0.38f);
 
-                    Color c = Color.Lerp(darkCol, midCol, Mathf.SmoothStep(0f, 0.65f, shade));
-                    c = Color.Lerp(c, lightCol, Mathf.SmoothStep(0.62f, 1.0f, shade) * 0.75f + fresnel * 0.28f);
+                    Color c = Color.Lerp(darkCol, midCol, Mathf.SmoothStep(0.08f, 0.60f, shade));
+                    c = Color.Lerp(c, lightCol, Mathf.SmoothStep(0.58f, 0.98f, shade) * 0.85f + fresnel * 0.32f);
 
                     // Jagged rock fissure cracks
                     Vector2 p = new Vector2(nx, ny);
@@ -1383,10 +1415,12 @@ namespace CosmosMerge.Core
                     float jag4 = SdSegment(p, new Vector2(0.06f, -0.06f), new Vector2(0.28f, 0.44f));
                     float cDist = Mathf.Min(Mathf.Min(jag1, jag2), Mathf.Min(jag3, jag4));
                     float crackMask = clampedHp == 1
-                        ? AaMask(cDist - 0.032f, 0.018f)
-                        : AaMask(Mathf.Min(jag1, jag2) - 0.016f, 0.018f) * 0.45f;
+                        ? AaMask(cDist - 0.042f, 0.018f)
+                        : AaMask(Mathf.Min(jag1, jag2) - 0.022f, 0.018f) * 0.75f;
 
-                    c = Color.Lerp(c, crackGlow, crackMask * 0.90f);
+                    float rimBevel = Mathf.SmoothStep(0.80f, 0.96f, r);
+                    c = Color.Lerp(c, darkCol * 0.55f, rimBevel * 0.78f);
+                    c = Color.Lerp(c, crackGlow, crackMask * 0.94f);
                     c.a = alpha;
                     px[y * size + x] = c;
                 }
@@ -1533,6 +1567,64 @@ namespace CosmosMerge.Core
             float a = AaMask(Mathf.Min(hBar, vBar));
             return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
         });
+
+        /// <summary>Crisp rounded Pause bars icon ('||').</summary>
+        public static Sprite GetPauseIcon() => BuildSdfIcon("ui_pause_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float lBar = SdSegment(p, new Vector2(-0.30f, -0.48f), new Vector2(-0.30f, 0.48f)) - 0.15f;
+            float rBar = SdSegment(p, new Vector2(0.30f, -0.48f), new Vector2(0.30f, 0.48f)) - 0.15f;
+            float a = AaMask(Mathf.Min(lBar, rBar));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        /// <summary>Crisp rounded Close cross icon ('✕').</summary>
+        public static Sprite GetCloseIcon() => BuildSdfIcon("ui_close_128", 128, (nx, ny) =>
+        {
+            Vector2 p = new Vector2(nx, ny);
+            float d1 = SdSegment(p, new Vector2(-0.44f, -0.44f), new Vector2(0.44f, 0.44f)) - 0.13f;
+            float d2 = SdSegment(p, new Vector2(-0.44f, 0.44f), new Vector2(0.44f, -0.44f)) - 0.13f;
+            float a = AaMask(Mathf.Min(d1, d2));
+            return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+        });
+
+        private static Texture2D _dottedLineTex;
+
+        /// <summary>Repeatable horizontal dashed/dotted gradient texture for DropController aim guide.</summary>
+        public static Texture2D GetDottedLineTexture()
+        {
+            if (_dottedLineTex != null) return _dottedLineTex;
+
+            const int w = 64;
+            const int h = 8;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float ny = Mathf.Abs((y - (h - 1) * 0.5f) / ((h - 1) * 0.5f));
+                float vFade = Mathf.Clamp01((1f - ny) * 2.2f);
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)w;
+                    float dot = u < 0.42f ? Mathf.Sin(u / 0.42f * Mathf.PI) : 0f;
+                    float a = Mathf.Clamp01(dot * vFade);
+                    px[y * w + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            _dottedLineTex = tex;
+            return _dottedLineTex;
+        }
+
+        public static Sprite GetGlowSprite(Color _) => GetSoftGlowSprite();
+        public static Sprite GetMapPinIcon() => GetMapIcon();
+        public static Sprite GetGlobeIcon() => GetGlobeGridIcon();
+        public static Sprite GetShieldCheckIcon() => GetCheckIcon();
 
         private static Color AlphaBlend(Color dst, Color src)
         {

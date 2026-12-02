@@ -46,6 +46,8 @@ namespace CosmosMerge.Gameplay
 
         private void EnsureVisualHierarchy()
         {
+            if (_rb == null) _rb = GetComponent<Rigidbody2D>();
+            if (_col == null) _col = GetComponent<CircleCollider2D>();
             if (_visualRoot != null && _sr != null) return;
 
             var visGo = new GameObject("Visual");

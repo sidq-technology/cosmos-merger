@@ -108,7 +108,7 @@ namespace CosmosMerge.Gameplay
             if (_activeThemeId == "fruits")
             {
                 chosenBg = _fruitsBg != null ? _fruitsBg : _spaceBg;
-                _baseFrameColor = Color.Lerp(Color.white, Palette.OrchardEmerald, 0.28f);
+                _baseFrameColor = Palette.JarFrameRest;
                 _baseBackColor = new Color(0.09f, 0.04f, 0.16f, 0.42f);
                 if (secondaryRenderer != null)
                 {
@@ -119,7 +119,7 @@ namespace CosmosMerge.Gameplay
             else if (_activeThemeId == "ocean")
             {
                 chosenBg = _oceanBg != null ? _oceanBg : _spaceBg;
-                _baseFrameColor = Color.Lerp(Color.white, Palette.OceanAqua, 0.35f);
+                _baseFrameColor = Palette.JarFrameRest;
                 _baseBackColor = new Color(0.02f, 0.08f, 0.18f, 0.40f);
                 if (secondaryRenderer != null)
                 {
@@ -129,7 +129,7 @@ namespace CosmosMerge.Gameplay
             }
             else
             {
-                _baseFrameColor = Color.white;
+                _baseFrameColor = Palette.JarFrameRest;
                 _baseBackColor = new Color(Palette.SpaceVioletDeep.r, Palette.SpaceVioletDeep.g, Palette.SpaceVioletDeep.b, 0.48f);
                 if (secondaryRenderer != null)
                 {
@@ -170,22 +170,38 @@ namespace CosmosMerge.Gameplay
         {
             float dt = Time.unscaledDeltaTime;
             float t = Time.unscaledTime;
+            bool reducedMotion = SaveService.Instance != null && SaveService.Instance.Data.reducedMotion;
 
             if (_initialized)
             {
                 if (primaryBackdrop != null)
                 {
-                    Vector3 drift = new Vector3(Mathf.Sin(t * 0.14f) * 0.34f, Mathf.Cos(t * 0.10f) * 0.28f, 0f);
-                    float breath = 1f + Mathf.Sin(t * 0.18f) * 0.03f;
-                    primaryBackdrop.position = _basePos1 + drift;
-                    primaryBackdrop.localScale = _baseScale1 * breath;
+                    if (reducedMotion)
+                    {
+                        primaryBackdrop.position = _basePos1;
+                        primaryBackdrop.localScale = _baseScale1;
+                    }
+                    else
+                    {
+                        Vector3 drift = new Vector3(Mathf.Sin(t * 0.14f) * 0.34f, Mathf.Cos(t * 0.10f) * 0.28f, 0f);
+                        float breath = 1f + Mathf.Sin(t * 0.18f) * 0.03f;
+                        primaryBackdrop.position = _basePos1 + drift;
+                        primaryBackdrop.localScale = _baseScale1 * breath;
+                    }
                 }
 
                 if (secondaryStarLayer != null)
                 {
-                    Vector3 drift2 = new Vector3(Mathf.Cos(t * 0.11f) * 0.45f, Mathf.Sin(t * 0.13f) * 0.36f, 0f);
-                    secondaryStarLayer.position = _basePos2 + drift2;
-                    secondaryStarLayer.Rotate(0f, 0f, (_activeThemeId == "ocean" ? 0.35f : 0.9f) * dt);
+                    if (reducedMotion)
+                    {
+                        secondaryStarLayer.position = _basePos2;
+                    }
+                    else
+                    {
+                        Vector3 drift2 = new Vector3(Mathf.Cos(t * 0.11f) * 0.45f, Mathf.Sin(t * 0.13f) * 0.36f, 0f);
+                        secondaryStarLayer.position = _basePos2 + drift2;
+                        secondaryStarLayer.Rotate(0f, 0f, (_activeThemeId == "ocean" ? 0.35f : 0.9f) * dt);
+                    }
                 }
             }
 
@@ -228,18 +244,26 @@ namespace CosmosMerge.Gameplay
             // Physical jar frame shake during GravityShake
             if (_jarShakeTime > 0f)
             {
-                _jarShakeTime = Mathf.Max(0f, _jarShakeTime - dt);
-                float strength = _jarShakeTime * 0.55f;
-                transform.position = _baseJarPos + new Vector3(
-                    Mathf.Sin(t * 58f) * strength,
-                    Mathf.Cos(t * 47f) * strength * 0.5f,
-                    0f);
-                if (_jarShakeTime <= 0.001f)
+                if (reducedMotion)
+                {
+                    _jarShakeTime = 0f;
                     transform.position = _baseJarPos;
+                }
+                else
+                {
+                    _jarShakeTime = Mathf.Max(0f, _jarShakeTime - dt);
+                    float strength = _jarShakeTime * 0.55f;
+                    transform.position = _baseJarPos + new Vector3(
+                        Mathf.Sin(t * 58f) * strength,
+                        Mathf.Cos(t * 47f) * strength * 0.5f,
+                        0f);
+                    if (_jarShakeTime <= 0.001f)
+                        transform.position = _baseJarPos;
+                }
             }
 
             // Periodic Space shooting stars
-            if (_activeThemeId == "planets" && t >= _nextShootingStarAt)
+            if (!reducedMotion && _activeThemeId == "planets" && t >= _nextShootingStarAt)
             {
                 _nextShootingStarAt = t + Random.Range(4.5f, 8.5f);
                 if (gameObject.activeInHierarchy)

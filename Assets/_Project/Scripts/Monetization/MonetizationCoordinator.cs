@@ -45,7 +45,7 @@ namespace CosmosMerge.Monetization
         public void RegisterAdProvider(IAdProvider provider) => AdProvider = provider;
         public void RegisterSubscriptionProvider(ISubscriptionProvider provider) => SubscriptionProvider = provider;
 
-        public bool IsVipActive => SaveService.Instance != null && SaveService.Instance.Data.isVipActive;
+        public bool IsVipActive => SaveService.Instance != null && SaveService.Instance.IsVipActiveNow();
 
         public string GetMonthlyPriceLabel()
         {

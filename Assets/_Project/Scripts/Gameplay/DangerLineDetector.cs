@@ -34,6 +34,9 @@ namespace CosmosMerge.Gameplay
             SpaceAtmosphereController.Instance?.SetDangerLevel(0f);
         }
 
+        public static bool IsItemOverDangerLine(float centerY, float radius, float dangerLineY)
+            => (centerY + radius) >= dangerLineY;
+
         private void Update()
         {
             var gm = GameManager.Instance;
@@ -46,8 +49,7 @@ namespace CosmosMerge.Gameplay
                 var item = items[i];
                 if (item == null || !item.HasSettled) continue;
 
-                float topEdge = item.transform.position.y + item.TierData.radius * 0.55f;
-                if (topEdge >= gm.dangerLineY)
+                if (IsItemOverDangerLine(item.transform.position.y, item.TierData.radius, gm.dangerLineY))
                 {
                     anyOver = true;
                     break;
@@ -87,14 +89,16 @@ namespace CosmosMerge.Gameplay
         {
             if (lineRenderer == null) return;
             float pulse = dangerRatio > 0.05f ? (0.5f + 0.5f * Mathf.Sin(Time.time * 12f)) : 0f;
-            Color restCol = Color.Lerp(Palette.NeonMagenta, Palette.DangerRed, Mathf.Clamp01(dangerRatio * 1.4f));
+            Color restCol = Color.Lerp(Palette.RestDangerLine, Palette.DangerRed, Mathf.Clamp01(dangerRatio * 1.4f));
             restCol.a = dangerRatio > 0.05f
-                ? 0.42f + 0.58f * Mathf.Max(dangerRatio, pulse * dangerRatio)
-                : 0.46f + 0.12f * Mathf.Sin(Time.time * 2.5f);
+                ? 0.45f + 0.55f * Mathf.Max(dangerRatio, pulse * dangerRatio)
+                : Palette.RestDangerLine.a;
             lineRenderer.color = restCol;
 
             var s = lineRenderer.transform.localScale;
-            s.y = _baseScaleY * (1f + dangerRatio * (0.5f + 0.7f * pulse));
+            s.y = dangerRatio > 0.05f
+                ? _baseScaleY * (0.7f + dangerRatio * (0.5f + 0.7f * pulse))
+                : _baseScaleY * 0.42f;
             lineRenderer.transform.localScale = s;
         }
     }

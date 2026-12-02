@@ -3,6 +3,7 @@
   "rootNamespace": "CosmosMerge.Tests",
   "references": [
     "CosmosMerge",
+    "CosmosMerge.Editor",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

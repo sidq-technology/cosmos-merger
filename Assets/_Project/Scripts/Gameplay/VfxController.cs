@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using CosmosMerge.Core;
 using TMPro;
 using UnityEngine;
@@ -17,6 +18,68 @@ namespace CosmosMerge.Gameplay
         private Vector3 _camBasePos;
         private bool _hasCamBasePos;
         private Coroutine _shakeRoutine;
+        private readonly Queue<SpriteRenderer> _spritePool = new Queue<SpriteRenderer>();
+        private readonly Queue<TextMeshPro> _tmpPool = new Queue<TextMeshPro>();
+
+        private SpriteRenderer RentSprite(string name, Sprite sprite, int sortingOrder)
+        {
+            SpriteRenderer sr = null;
+            while (_spritePool.Count > 0 && sr == null)
+                sr = _spritePool.Dequeue();
+
+            if (sr == null)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(transform);
+                sr = go.AddComponent<SpriteRenderer>();
+            }
+            sr.gameObject.name = name;
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+            sr.transform.rotation = Quaternion.identity;
+            sr.transform.localScale = Vector3.one;
+            sr.gameObject.SetActive(true);
+            return sr;
+        }
+
+        private void ReturnSprite(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            sr.gameObject.SetActive(false);
+            if (_spritePool.Count < 32)
+                _spritePool.Enqueue(sr);
+            else
+                Destroy(sr.gameObject);
+        }
+
+        private TextMeshPro RentTmp(string name, int sortingOrder)
+        {
+            TextMeshPro tmp = null;
+            while (_tmpPool.Count > 0 && tmp == null)
+                tmp = _tmpPool.Dequeue();
+
+            if (tmp == null)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(transform);
+                tmp = go.AddComponent<TextMeshPro>();
+            }
+            tmp.gameObject.name = name;
+            tmp.sortingOrder = sortingOrder;
+            tmp.transform.localScale = Vector3.one;
+            tmp.gameObject.SetActive(true);
+            return tmp;
+        }
+
+        private void ReturnTmp(TextMeshPro tmp)
+        {
+            if (tmp == null) return;
+            tmp.gameObject.SetActive(false);
+            if (_tmpPool.Count < 24)
+                _tmpPool.Enqueue(tmp);
+            else
+                Destroy(tmp.gameObject);
+        }
 
         private void Awake()
         {
@@ -48,19 +111,13 @@ namespace CosmosMerge.Gameplay
             if (_starburstSprite == null) _starburstSprite = Resources.Load<Sprite>("Cosmic/StarburstVfx");
             if (_ringSprite == null) _ringSprite = SpriteFactory.GetGlowingRingSprite(Palette.AccentGold);
 
-            var flashGo = new GameObject("VFX_StarburstFlash");
-            flashGo.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
-            var sr = flashGo.AddComponent<SpriteRenderer>();
-            sr.sprite = _starburstSprite != null ? _starburstSprite : _ringSprite;
+            var sr = RentSprite("VFX_StarburstFlash", _starburstSprite != null ? _starburstSprite : _ringSprite, 45);
+            sr.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
             sr.color = Color.Lerp(Color.white, tint, 0.35f);
-            sr.sortingOrder = 45;
 
-            var ringGo = new GameObject("VFX_ShockwaveRing");
-            ringGo.transform.position = flashGo.transform.position;
-            var ringSr = ringGo.AddComponent<SpriteRenderer>();
-            ringSr.sprite = _ringSprite;
+            var ringSr = RentSprite("VFX_ShockwaveRing", _ringSprite, 44);
+            ringSr.transform.position = sr.transform.position;
             ringSr.color = Color.Lerp(Palette.NeonCyan, tint, 0.5f);
-            ringSr.sortingOrder = 44;
 
             float duration = 0.32f;
             float elapsed = 0f;
@@ -71,14 +128,14 @@ namespace CosmosMerge.Gameplay
                 float ease = 1f - (1f - t) * (1f - t);
 
                 float s = Mathf.Lerp(0.35f, 1.55f * scale, ease);
-                flashGo.transform.localScale = new Vector3(s, s, 1f);
-                flashGo.transform.Rotate(0f, 0f, 75f * Time.deltaTime);
+                sr.transform.localScale = new Vector3(s, s, 1f);
+                sr.transform.Rotate(0f, 0f, 75f * Time.deltaTime);
                 Color fc = sr.color;
                 fc.a = Mathf.Clamp01(1f - t * 1.15f);
                 sr.color = fc;
 
                 float rs = Mathf.Lerp(0.25f, 2.0f * scale, ease);
-                ringGo.transform.localScale = new Vector3(rs, rs, 1f);
+                ringSr.transform.localScale = new Vector3(rs, rs, 1f);
                 Color rc = ringSr.color;
                 rc.a = Mathf.Clamp01((1f - t) * 0.85f);
                 ringSr.color = rc;
@@ -86,12 +143,13 @@ namespace CosmosMerge.Gameplay
                 yield return null;
             }
 
-            Destroy(flashGo);
-            Destroy(ringGo);
+            ReturnSprite(sr);
+            ReturnSprite(ringSr);
         }
 
         public void ShakeCamera(float amplitude, float duration)
         {
+            if (SaveService.Instance != null && SaveService.Instance.Data.reducedMotion) return;
             var cam = Camera.main;
             if (cam == null) return;
             if (!_hasCamBasePos)
@@ -167,9 +225,9 @@ namespace CosmosMerge.Gameplay
 
         private IEnumerator FloatingScoreRoutine(Vector3 worldPos, int points, int combo, bool isFever)
         {
-            var go = new GameObject("VFX_ScorePopup");
+            var tmp = RentTmp("VFX_ScorePopup", 55);
+            var go = tmp.gameObject;
             go.transform.position = new Vector3(worldPos.x, worldPos.y + 0.15f, 0f);
-            var tmp = go.AddComponent<TextMeshPro>();
             tmp.text = isFever
                 ? $"+{points}\n2x FEVER!"
                 : (combo >= 2 ? $"+{points}\nx{combo}!" : $"+{points}");
@@ -177,7 +235,6 @@ namespace CosmosMerge.Gameplay
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = isFever ? Palette.FeverPink : (combo >= 2 ? Palette.AccentGold : Color.white);
-            tmp.sortingOrder = 55;
 
             Vector3 startPos = go.transform.position;
             Vector3 endPos = startPos + new Vector3(0f, 0.95f, 0f);
@@ -196,7 +253,7 @@ namespace CosmosMerge.Gameplay
                 tmp.color = c;
                 yield return null;
             }
-            Destroy(go);
+            ReturnTmp(tmp);
         }
 
         /// <summary>Glowing tap ripple + sparkle burst anywhere the player taps in world space.</summary>
@@ -209,12 +266,10 @@ namespace CosmosMerge.Gameplay
         private IEnumerator TapRippleRoutine(Vector3 worldPos, Color tint, float maxScale)
         {
             if (_ringSprite == null) _ringSprite = SpriteFactory.GetGlowingRingSprite(Palette.NeonCyan);
-            var go = new GameObject("VFX_TapRipple");
+            var sr = RentSprite("VFX_TapRipple", _ringSprite, 38);
+            var go = sr.gameObject;
             go.transform.position = new Vector3(worldPos.x, worldPos.y, 0f);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = _ringSprite;
             sr.color = Color.Lerp(tint, Color.white, 0.35f);
-            sr.sortingOrder = 38;
 
             if (_burstSystem != null)
             {
@@ -238,7 +293,7 @@ namespace CosmosMerge.Gameplay
                 sr.color = c;
                 yield return null;
             }
-            Destroy(go);
+            ReturnSprite(sr);
         }
 
         /// <summary>Emits small crisp collision sparks at orb impact point.</summary>

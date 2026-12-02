@@ -46,18 +46,21 @@ namespace CosmosMerge.Gameplay
             }
 
             var save = SaveService.Instance;
-            bool isVip = save != null && save.Data.isVipActive;
+            bool isVip = save != null && save.IsVipActiveNow();
             if (isVip)
             {
-                ExecutePowerUp(kind);
-                onExecuted?.Invoke(true);
+                bool ok = ExecutePowerUp(kind);
+                onExecuted?.Invoke(ok);
                 return;
             }
 
-            if (save != null && save.SpendCoins(CoinCostPerUse))
+            if (save != null && save.CanAffordCoins(CoinCostPerUse))
             {
-                ExecutePowerUp(kind);
-                onExecuted?.Invoke(true);
+                // Validate/execute BEFORE committing coin charge so zero-target edge cases never waste coins
+                bool ok = ExecutePowerUp(kind);
+                if (ok)
+                    save.SpendCoins(CoinCostPerUse);
+                onExecuted?.Invoke(ok);
                 return;
             }
 
@@ -65,9 +68,8 @@ namespace CosmosMerge.Gameplay
             {
                 MonetizationCoordinator.Instance.RequestRewarded(kind.ToString(), granted =>
                 {
-                    if (granted)
-                        ExecutePowerUp(kind);
-                    onExecuted?.Invoke(granted);
+                    bool ok = granted && CanExecuteNow(kind) && ExecutePowerUp(kind);
+                    onExecuted?.Invoke(ok);
                 });
                 return;
             }
@@ -89,8 +91,11 @@ namespace CosmosMerge.Gameplay
 
             for (int i = 0; i < gm.ActiveItems.Count; i++)
             {
-                if (gm.ActiveItems[i] != null && gm.ActiveItems[i].HasBeenDropped)
-                    return true;
+                var item = gm.ActiveItems[i];
+                if (item == null || !item.HasBeenDropped) continue;
+                if (kind == PowerUpKind.BlackHoleClear && (item.IsFrozen || item.IsStoneBlocker))
+                    continue;
+                return true;
             }
             return false;
         }
@@ -99,17 +104,20 @@ namespace CosmosMerge.Gameplay
         {
             if (!CanExecuteNow(PowerUpKind.GravityShake)) return false;
             var save = SaveService.Instance;
-            bool isVip = save != null && save.Data.isVipActive;
-            if (!isVip && (save == null || !save.SpendCoins(CoinCostPerUse)))
+            bool isVip = save != null && save.IsVipActiveNow();
+            if (!isVip && (save == null || !save.CanAffordCoins(CoinCostPerUse)))
             {
                 if (save != null && save.Data.shakeCharges > 0)
                 {
+                    if (!ExecuteShakeJar()) return false;
                     save.Data.shakeCharges--;
                     save.SaveLocal(false);
+                    return true;
                 }
-                else return false;
+                return false;
             }
-            ExecuteShakeJar();
+            if (!ExecuteShakeJar()) return false;
+            if (!isVip) save?.SpendCoins(CoinCostPerUse);
             return true;
         }
 
@@ -117,44 +125,46 @@ namespace CosmosMerge.Gameplay
         {
             if (!CanExecuteNow(PowerUpKind.BlackHoleClear)) return false;
             var save = SaveService.Instance;
-            bool isVip = save != null && save.Data.isVipActive;
-            if (!isVip && (save == null || !save.SpendCoins(CoinCostPerUse)))
+            bool isVip = save != null && save.IsVipActiveNow();
+            if (!isVip && (save == null || !save.CanAffordCoins(CoinCostPerUse)))
             {
                 if (save != null && save.Data.popCharges > 0)
                 {
+                    if (!ExecutePopSmallest()) return false;
                     save.Data.popCharges--;
                     save.SaveLocal(false);
+                    return true;
                 }
-                else return false;
+                return false;
             }
-            ExecutePopSmallest();
+            if (!ExecutePopSmallest()) return false;
+            if (!isVip) save?.SpendCoins(CoinCostPerUse);
             return true;
         }
 
-        public void ExecutePowerUp(PowerUpKind kind)
+        public bool ExecutePowerUp(PowerUpKind kind)
         {
             switch (kind)
             {
                 case PowerUpKind.BlackHoleClear:
-                    ExecutePopSmallest();
-                    break;
+                    return ExecutePopSmallest();
                 case PowerUpKind.MeteorStrike:
-                    ExecuteMeteorStrike();
-                    break;
+                    return ExecuteMeteorStrike();
                 case PowerUpKind.GravityShake:
-                    ExecuteShakeJar();
-                    break;
+                    return ExecuteShakeJar();
                 case PowerUpKind.CosmicUpgrade:
-                    ExecuteCosmicUpgrade();
-                    break;
+                    return ExecuteCosmicUpgrade();
+                default:
+                    return false;
             }
         }
 
-        public void ExecuteShakeJar()
+        public bool ExecuteShakeJar()
         {
             var gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null) return false;
 
+            int moved = 0;
             var items = gm.ActiveItems;
             for (int i = 0; i < items.Count; i++)
             {
@@ -164,20 +174,23 @@ namespace CosmosMerge.Gameplay
                 {
                     Vector2 impulse = new Vector2(UnityEngine.Random.Range(-1.75f, 1.75f), UnityEngine.Random.Range(2.5f, 4.4f)) * rb.mass;
                     rb.AddForce(impulse, ForceMode2D.Impulse);
+                    moved++;
                 }
             }
+            if (moved == 0) return false;
 
             SpaceAtmosphereController.Instance?.TriggerJarShake(0.30f);
             SpaceAtmosphereController.Instance?.TriggerAuroraPulse(Palette.NeonCyan, 0.70f);
             vfxController?.ShakeCamera(0.13f, 0.26f);
             AudioManager.Instance?.PlayShake();
             AudioManager.Instance?.TriggerHaptic(20, 130);
+            return true;
         }
 
-        public void ExecutePopSmallest()
+        public bool ExecutePopSmallest()
         {
             var gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null) return false;
 
             int minTier = int.MaxValue;
             var candidates = new List<MergeItem>();
@@ -198,11 +211,12 @@ namespace CosmosMerge.Gameplay
             }
 
             int popCount = Mathf.Min(4, candidates.Count);
-            if (popCount == 0) return;
+            if (popCount == 0) return false;
 
             var targets = candidates.GetRange(0, popCount);
             AudioManager.Instance?.PlayPowerWhoosh(0.85f);
             StartCoroutine(BlackHolePullRoutine(gm, targets, minTier));
+            return true;
         }
 
         private IEnumerator BlackHolePullRoutine(GameManager gm, List<MergeItem> targets, int minTier)
@@ -270,10 +284,10 @@ namespace CosmosMerge.Gameplay
             AudioManager.Instance?.PlayMergePop(minTier + 2, 2);
         }
 
-        public void ExecuteMeteorStrike()
+        public bool ExecuteMeteorStrike()
         {
             var gm = GameManager.Instance;
-            if (gm == null) return;
+            if (gm == null) return false;
 
             var candidates = new List<MergeItem>();
             for (int i = 0; i < gm.ActiveItems.Count; i++)
@@ -285,7 +299,7 @@ namespace CosmosMerge.Gameplay
 
             candidates.Sort((a, b) => b.transform.position.y.CompareTo(a.transform.position.y));
             int strikeCount = Mathf.Min(2, candidates.Count);
-            if (strikeCount == 0) return;
+            if (strikeCount == 0) return false;
 
             AudioManager.Instance?.PlayPowerWhoosh(1.1f);
             for (int i = 0; i < strikeCount; i++)
@@ -323,9 +337,10 @@ namespace CosmosMerge.Gameplay
                     Destroy(target.gameObject);
                 }
             }
+            return true;
         }
 
-        public void ExecuteCosmicUpgrade()
+        public bool ExecuteCosmicUpgrade()
         {
             if (dropController == null) dropController = FindAnyObjectByType<DropController>();
             if (dropController != null && dropController.UpgradePendingOrb())
@@ -335,7 +350,9 @@ namespace CosmosMerge.Gameplay
                 vfxController?.PlayTapRipple(pos, Palette.FeverGold, 1.1f);
                 AudioManager.Instance?.PlayPowerWhoosh(1.30f);
                 AudioManager.Instance?.PlayDiscoverySting();
+                return true;
             }
+            return false;
         }
     }
 }

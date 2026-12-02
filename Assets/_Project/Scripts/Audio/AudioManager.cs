@@ -27,7 +27,8 @@ namespace CosmosMerge.Audio
         private AudioClip _iceBreakClip;
         private AudioClip _timerTickClip;
         private AudioClip _gameOverClip;
-        private AudioClip _ambientClip;
+        private readonly AudioClip[] _musicTracks = new AudioClip[3];
+        private AudioClip _ambientClip => _musicTracks[SelectedMusicTrack];
         private AudioClip _pokeClip;
         private AudioClip _swapClip;
         private AudioClip _powerWhooshClip;
@@ -39,9 +40,12 @@ namespace CosmosMerge.Audio
         private bool _wasPausedInRun;
         private static readonly float[] PentatonicSemitones = { 0f, 2f, 4f, 7f, 9f, 12f, 14f, 16f };
 
+        public static readonly string[] MusicTrackNames = { "COSMIC DRIFT", "NEBULA GROOVE", "STARLIGHT CHILL" };
+
         public float MusicVolume { get; private set; } = 0.78f;
         public float SfxVolume { get; private set; } = 0.88f;
         public bool IsMusicMuted { get; private set; }
+        public int SelectedMusicTrack { get; private set; }
         public bool HapticsEnabled { get; private set; } = true;
         public bool IsMusicPlaying => _musicSource != null && _musicSource.isPlaying;
 
@@ -74,6 +78,7 @@ namespace CosmosMerge.Audio
                 MusicVolume = SaveService.Instance.Data.musicVolume;
                 SfxVolume = SaveService.Instance.Data.sfxVolume;
                 IsMusicMuted = SaveService.Instance.Data.isMusicMuted;
+                SelectedMusicTrack = Mathf.Clamp(SaveService.Instance.Data.selectedMusicTrack, 0, _musicTracks.Length - 1);
                 HapticsEnabled = SaveService.Instance.Data.hapticsEnabled;
             }
             ApplyVolumes();
@@ -165,6 +170,26 @@ namespace CosmosMerge.Audio
             {
                 SaveService.Instance.Data.isMusicMuted = IsMusicMuted;
                 SaveService.Instance.SaveLocal(false);
+            }
+        }
+
+        /// <summary>Switches between the 3 procedural BGM tracks and persists the selection.</summary>
+        public void SelectMusicTrack(int index)
+        {
+            SelectedMusicTrack = Mathf.Clamp(index, 0, _musicTracks.Length - 1);
+            if (SaveService.Instance != null)
+            {
+                SaveService.Instance.Data.selectedMusicTrack = SelectedMusicTrack;
+                SaveService.Instance.SaveLocal(false);
+            }
+
+            if (_musicSource != null && _musicTracks[SelectedMusicTrack] != null)
+            {
+                bool shouldPlay = GameManager.Instance != null && GameManager.Instance.State == GameState.Playing;
+                _musicSource.Stop();
+                _musicSource.clip = _musicTracks[SelectedMusicTrack];
+                if (shouldPlay)
+                    _musicSource.Play();
             }
         }
 
@@ -352,7 +377,21 @@ namespace CosmosMerge.Audio
             _tapClip = CreateWoodTapClip("SFX_CollisionTap", 0.044f, 440f, 155f, 0.48f);
             _shakeClip = CreateNoiseBurstClip("SFX_Shake", 0.24f, 0.35f);
             _gameOverClip = CreateTriadClip("SFX_GameOver", new[] { 392f, 329.63f, 261.63f }, 0.16f, 0.36f);
-            _ambientClip = CreateAmbientBed("BGM_CosmicBed", 16.0f);
+            _musicTracks[0] = CreateMelodicLoopBed(
+                "BGM_CosmicDrift", 16.0f,
+                new[] { 440.00f, 523.25f, 659.25f, 523.25f, 349.23f, 440.00f, 523.25f, 659.25f, 523.25f, 659.25f, 783.99f, 659.25f, 392.00f, 493.88f, 587.33f, 493.88f },
+                new[] { 110.00f, 87.31f, 130.81f, 98.00f },
+                2.0f, 2.6f, 0.16f);
+            _musicTracks[1] = CreateMelodicLoopBed(
+                "BGM_NebulaGroove", 12.8f,
+                new[] { 349.23f, 440.00f, 523.25f, 659.25f, 392.00f, 493.88f, 587.33f, 783.99f, 329.63f, 392.00f, 493.88f, 659.25f, 440.00f, 523.25f, 659.25f, 880.00f },
+                new[] { 87.31f, 98.00f, 82.41f, 110.00f },
+                1.5f, 3.4f, 0.22f);
+            _musicTracks[2] = CreateMelodicLoopBed(
+                "BGM_StarlightChill", 16.0f,
+                new[] { 523.25f, 659.25f, 783.99f, 987.77f, 440.00f, 523.25f, 659.25f, 783.99f, 349.23f, 440.00f, 523.25f, 659.25f, 392.00f, 493.88f, 659.25f, 587.33f },
+                new[] { 130.81f, 110.00f, 87.31f, 98.00f },
+                3.0f, 1.8f, 0.05f);
             _pokeClip = CreateCosmicMergeClip("SFX_PokeChime", 0.11f, 659.25f, 783.99f, 0.40f);
             _swapClip = CreateSweepClip("SFX_Swap", 0.09f, 420f, 840f, 0.38f);
             _powerWhooshClip = CreateSweepClip("SFX_PowerWhoosh", 0.26f, 240f, 920f, 0.44f);
@@ -480,19 +519,12 @@ namespace CosmosMerge.Audio
             return clip;
         }
 
-        private static AudioClip CreateAmbientBed(string name, float duration)
+        private static AudioClip CreateMelodicLoopBed(
+            string name, float duration, float[] melody, float[] bassRoots,
+            float shimmerHarmonic, float pluckDecay, float kickGain)
         {
             int count = Mathf.CeilToInt(SampleRate * duration);
             float[] data = new float[count];
-            // 16-beat cheerful melodic cosmic progression (Am - F - C - G)
-            float[] melody =
-            {
-                440.00f, 523.25f, 659.25f, 523.25f,
-                349.23f, 440.00f, 523.25f, 659.25f,
-                523.25f, 659.25f, 783.99f, 659.25f,
-                392.00f, 493.88f, 587.33f, 493.88f
-            };
-            float[] bassRoots = { 110.00f, 87.31f, 130.81f, 98.00f };
             float noteLen = duration / melody.Length;
             float beatLen = duration / 32f;
             int fade = (int)(SampleRate * 0.2f);
@@ -504,13 +536,13 @@ namespace CosmosMerge.Audio
                 int barIdx = Mathf.Clamp(noteIdx / 4, 0, bassRoots.Length - 1);
 
                 float noteT = (sec - noteIdx * noteLen) / noteLen;
-                float pluck = Mathf.Exp(-noteT * 2.6f) * Mathf.Sin(Mathf.Clamp01(noteT * 6f) * Mathf.PI * 0.5f);
+                float pluck = Mathf.Exp(-noteT * pluckDecay) * Mathf.Sin(Mathf.Clamp01(noteT * 6f) * Mathf.PI * 0.5f);
 
                 float beatT = (sec % beatLen) / beatLen;
-                float kick = Mathf.Exp(-beatT * 9f) * Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(95f, 48f, beatT) * beatT) * 0.16f;
+                float kick = Mathf.Exp(-beatT * 9f) * Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(95f, 48f, beatT) * beatT) * kickGain;
 
                 float lead = (Mathf.Sin(2f * Mathf.PI * melody[noteIdx] * sec) * 0.72f +
-                              Mathf.Sin(4f * Mathf.PI * melody[noteIdx] * sec) * 0.28f) * pluck * 0.28f;
+                              Mathf.Sin(2f * Mathf.PI * (melody[noteIdx] * shimmerHarmonic) * sec) * 0.22f) * pluck * 0.28f;
                 float pad = Mathf.Sin(2f * Mathf.PI * bassRoots[barIdx] * sec) * 0.18f +
                             Mathf.Sin(2f * Mathf.PI * (bassRoots[barIdx] * 1.5f) * sec) * 0.10f;
 

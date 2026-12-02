@@ -89,13 +89,18 @@ namespace CosmosMerge.Gameplay
             {
                 aimLine = gameObject.AddComponent<LineRenderer>();
                 aimLine.positionCount = 2;
-                aimLine.startWidth = 0.045f;
-                aimLine.endWidth = 0.024f;
+                aimLine.startWidth = 0.036f;
+                aimLine.endWidth = 0.036f;
+                aimLine.textureMode = LineTextureMode.Tile;
                 aimLine.useWorldSpace = true;
                 aimLine.sortingOrder = 5;
                 var shader = Shader.Find("Sprites/Default");
                 if (shader != null)
-                    aimLine.material = new Material(shader);
+                {
+                    var mat = new Material(shader);
+                    mat.mainTexture = SpriteFactory.GetDottedLineTexture();
+                    aimLine.material = mat;
+                }
             }
             aimLine.enabled = false;
             EnsureAimReticles();
@@ -296,7 +301,7 @@ namespace CosmosMerge.Gameplay
             EnsureAimReticles();
             float r = _pendingItem.TierData.radius;
             float x = _pendingItem.transform.position.x;
-            float topY = _pendingItem.transform.position.y - r * 0.85f;
+            float topY = _pendingItem.transform.position.y - r * 1.15f;
 
             // Predict exact landing spot using CircleCast2D
             float bestLandY = gm.jarBottomY + r;
@@ -337,17 +342,22 @@ namespace CosmosMerge.Gameplay
 
             bool hasMergeMatch = matchedMergeTarget != null;
             Color beamStartCol = hasMergeMatch
-                ? Palette.FeverGold
-                : new Color(Palette.NeonCyan.r, Palette.NeonCyan.g, Palette.NeonCyan.b, 0.58f);
+                ? new Color(Palette.AccentGold.r, Palette.AccentGold.g, Palette.AccentGold.b, 0.56f)
+                : new Color(Palette.IceBlue.r, Palette.IceBlue.g, Palette.IceBlue.b, 0.24f);
             Color beamEndCol = hasMergeMatch
-                ? new Color(Palette.FeverGold.r, Palette.FeverGold.g, Palette.FeverGold.b, 0.16f)
-                : new Color(Palette.NeonCyan.r, Palette.NeonCyan.g, Palette.NeonCyan.b, 0.08f);
+                ? new Color(Palette.AccentGold.r, Palette.AccentGold.g, Palette.AccentGold.b, 0.12f)
+                : new Color(Palette.IceBlue.r, Palette.IceBlue.g, Palette.IceBlue.b, 0.04f);
 
             aimLine.enabled = true;
             aimLine.startColor = beamStartCol;
             aimLine.endColor = beamEndCol;
             aimLine.SetPosition(0, new Vector3(x, topY, 0f));
             aimLine.SetPosition(1, new Vector3(x, bestLandY, 0f));
+            if (aimLine.material != null)
+            {
+                float span = Mathf.Max(0.25f, Mathf.Abs(topY - bestLandY));
+                aimLine.material.mainTextureScale = new Vector2(span * 2.4f, 1f);
+            }
 
             float pulse = 0.88f + 0.12f * Mathf.Sin(Time.unscaledTime * 6f);
             if (_landingGhostSr != null)
