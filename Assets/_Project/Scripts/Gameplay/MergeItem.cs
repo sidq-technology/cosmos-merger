@@ -21,6 +21,8 @@ namespace CosmosMerge.Gameplay
         private SpriteRenderer _sr;
         private SpriteRenderer _haloSr;
         private SpriteRenderer _iceOverlaySr;
+        private TMPro.TextMeshPro _tierNumberBadge;
+        private SpriteRenderer _tierBadgeBg;
         private Coroutine _visualAnimRoutine;
         private float _lastSquashTime = -10f;
 
@@ -83,6 +85,7 @@ namespace CosmosMerge.Gameplay
             _sr.sprite = SpriteFactory.GetTierSprite(themeId, tier);
             _sr.color = Palette.SpriteIdentity;
             _sr.sortingOrder = 10 + tier.tierIndex;
+            RefreshAccessibilityBadge();
 
             if (_haloSr != null)
             {
@@ -126,6 +129,7 @@ namespace CosmosMerge.Gameplay
                 _sr.sprite = SpriteFactory.GetStoneBlockerSprite(_themeId, StoneHp);
                 _sr.color = Palette.SpriteIdentity;
             }
+            RefreshAccessibilityBadge();
             if (_rb != null)
                 _rb.mass = 2.4f;
         }
@@ -317,6 +321,58 @@ namespace CosmosMerge.Gameplay
             _isMerging = true;
             other._isMerging = true;
             GameManager.Instance?.HandleMerge(this, other);
+        }
+
+        /// <summary>Updates high-contrast numbered tier badge for colorblind accessibility.</summary>
+        public void RefreshAccessibilityBadge()
+        {
+            EnsureVisualHierarchy();
+            bool enabled = !IsStoneBlocker && SaveService.Instance != null && SaveService.Instance.Data.colorblindTierBadges;
+            if (!enabled)
+            {
+                if (_tierNumberBadge != null) _tierNumberBadge.gameObject.SetActive(false);
+                if (_tierBadgeBg != null) _tierBadgeBg.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_tierBadgeBg == null)
+            {
+                var bgGo = new GameObject("TierBadgeBg");
+                bgGo.transform.SetParent(_visualRoot, false);
+                bgGo.transform.localPosition = new Vector3(0f, -0.22f, -0.02f);
+                bgGo.transform.localScale = new Vector3(0.38f, 0.38f, 1f);
+                _tierBadgeBg = bgGo.AddComponent<SpriteRenderer>();
+                _tierBadgeBg.sprite = SpriteFactory.GetCircleSprite("cb_tier_bg", new Color(0.03f, 0.05f, 0.14f, 0.90f), Palette.GlassStrokeFocus);
+            }
+
+            if (_tierNumberBadge == null)
+            {
+                var txtGo = new GameObject("TierNumberTxt");
+                txtGo.transform.SetParent(_visualRoot, false);
+                txtGo.transform.localPosition = new Vector3(0f, -0.22f, -0.04f);
+                txtGo.transform.localScale = Vector3.one;
+                _tierNumberBadge = txtGo.AddComponent<TMPro.TextMeshPro>();
+                _tierNumberBadge.alignment = TMPro.TextAlignmentOptions.Center;
+                _tierNumberBadge.fontSize = 2.4f;
+                _tierNumberBadge.fontStyle = TMPro.FontStyles.Bold;
+                _tierNumberBadge.color = Color.white;
+                var rt = _tierNumberBadge.rectTransform;
+                rt.sizeDelta = new Vector2(0.5f, 0.5f);
+            }
+
+            int baseSort = _sr != null ? _sr.sortingOrder : 12;
+            _tierBadgeBg.sortingOrder = baseSort + 3;
+            _tierBadgeBg.gameObject.SetActive(true);
+            _tierNumberBadge.sortingOrder = baseSort + 4;
+            _tierNumberBadge.text = (TierIndex + 1).ToString();
+            _tierNumberBadge.gameObject.SetActive(true);
+        }
+
+        public static void RefreshAllAccessibilityBadges()
+        {
+            var all = FindObjectsByType<MergeItem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < all.Length; i++)
+                all[i].RefreshAccessibilityBadge();
         }
     }
 }

@@ -168,8 +168,8 @@ namespace CosmosMerge.UI
                     Palette.GlassStrokeSubtle, Palette.GlassSpecularSubtle, 24);
                 chip.anchoredPosition = new Vector2(chipX[i], 0f);
                 _worldChipImgs[i] = chip.GetComponent<Image>();
-                _worldChipLabels[i] = UiKit.CreateTmp(chip, "Lbl", themeNames[i], 20f, FontStyles.Bold, Palette.UiTextPrimary,
-                    Vector2.zero, new Vector2(188f, 36f));
+                _worldChipLabels[i] = UiKit.CreateTmp(chip, "Lbl", themeNames[i], 23f, FontStyles.Bold, Palette.UiTextPrimary,
+                    Vector2.zero, new Vector2(194f, 40f));
 
                 var cBtn = chip.gameObject.AddComponent<Button>();
                 cBtn.targetGraphic = _worldChipImgs[i];
@@ -190,22 +190,22 @@ namespace CosmosMerge.UI
             UiKit.CreateTmp(parent, "HomeTitleMerge", "MERGE", 84f, FontStyles.Bold, Palette.AccentGold,
                 new Vector2(0f, 359f), new Vector2(760f, 92f));
 
-            // 3. Visual "Merge to Evolve" 5-Orb Strip (enlarged with tier captions)
+            // 3. Visual "Merge to Evolve" 5-Orb Strip (enlarged with readable 22pt tier captions)
             var evoContainer = UiKit.CreateEmptyRect(parent, "HomeEvoSection", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            evoContainer.sizeDelta = new Vector2(960f, 168f);
+            evoContainer.sizeDelta = new Vector2(960f, 176f);
             evoContainer.anchoredPosition = new Vector2(0f, 198f);
 
-            var evoGlass = UiKit.CreateGlassPanel(evoContainer, "EvoGlassCapsule", new Vector2(0.5f, 0.5f), new Vector2(954f, 158f),
+            var evoGlass = UiKit.CreateGlassPanel(evoContainer, "EvoGlassCapsule", new Vector2(0.5f, 0.5f), new Vector2(954f, 166f),
                 new Color(0.05f, 0.08f, 0.18f, 0.80f), new Color(0.03f, 0.05f, 0.13f, 0.90f),
                 Palette.GlassStrokeSubtle, Palette.GlassSpecularSubtle, 32, withShadow: true, shadowAlpha: 0.38f);
 
-            var evoHeader = UiKit.CreateTmp(evoGlass, "EvoHeaderLbl", "MERGE TO EVOLVE", 17f, FontStyles.Bold, Palette.UiTextMuted,
-                new Vector2(0f, 58f), new Vector2(400f, 24f));
-            evoHeader.characterSpacing = 3f;
+            var evoHeader = UiKit.CreateTmp(evoGlass, "EvoHeaderLbl", Loc.Get("home.evolve_header"), 22f, FontStyles.Bold, Palette.UiTextSecondary,
+                new Vector2(0f, 60f), new Vector2(460f, 28f));
+            evoHeader.characterSpacing = 2.5f;
 
             _evoRow = UiKit.CreateEmptyRect(evoGlass, "HomeEvoRow", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            _evoRow.sizeDelta = new Vector2(920f, 128f);
-            _evoRow.anchoredPosition = new Vector2(0f, -10f);
+            _evoRow.sizeDelta = new Vector2(920f, 134f);
+            _evoRow.anchoredPosition = new Vector2(0f, -12f);
 
             _evoTooltip = UiKit.CreateGlassPanel(evoContainer, "HomeEvoTooltip", new Vector2(0.5f, 1f), new Vector2(540f, 52f),
                 new Color(0.06f, 0.10f, 0.22f, 0.96f), new Color(0.03f, 0.05f, 0.13f, 0.99f),
@@ -234,20 +234,20 @@ namespace CosmosMerge.UI
             _targetBoxOrbImg = UiKit.CreateIconImage(targetBox, "TargetOrb", null, Vector2.zero, new Vector2(94f, 94f));
 
             // LV X Pill + Rule indicator
-            var lvChip = UiKit.CreateRoundedPanel(tgtStrip, "LvChip", new Vector2(0.5f, 0.5f), new Vector2(110f, 36f),
-                new Color(0.22f, 0.74f, 0.97f, 0.20f), 16);
-            lvChip.anchoredPosition = new Vector2(-228f, 38f);
-            _lvChipText = UiKit.CreateTmp(lvChip, "LvTxt", "LV 1", 21f, FontStyles.Bold, Palette.IceBlue, Vector2.zero, new Vector2(100f, 30f));
+            var lvChip = UiKit.CreateRoundedPanel(tgtStrip, "LvChip", new Vector2(0.5f, 0.5f), new Vector2(118f, 38f),
+                new Color(0.22f, 0.74f, 0.97f, 0.20f), 18);
+            lvChip.anchoredPosition = new Vector2(-224f, 38f);
+            _lvChipText = UiKit.CreateTmp(lvChip, "LvTxt", "LV 1", 23f, FontStyles.Bold, Palette.IceBlue, Vector2.zero, new Vector2(108f, 32f));
 
             _lvModeIcon = UiKit.CreateIconImage(tgtStrip, "ModeIco", SpriteFactory.GetDropOrbIcon(),
-                new Vector2(-148f, 38f), new Vector2(28f, 28f), Palette.IceBlue);
-            _lvRuleText = UiKit.CreateTmp(tgtStrip, "RuleTxt", "∞", 22f, FontStyles.Bold, Palette.UiTextSecondary,
-                new Vector2(-84f, 38f), new Vector2(96f, 32f), TextAlignmentOptions.Left);
+                new Vector2(-140f, 38f), new Vector2(28f, 28f), Palette.IceBlue);
+            _lvRuleText = UiKit.CreateTmp(tgtStrip, "RuleTxt", "∞", 24f, FontStyles.Bold, Palette.UiTextSecondary,
+                new Vector2(-76f, 38f), new Vector2(96f, 34f), TextAlignmentOptions.Left);
 
-            _cardMissionTitle = UiKit.CreateTmp(tgtStrip, "MissionTitle", "FIRST ORBIT", 34f, FontStyles.Bold, Palette.UiTextPrimary,
-                new Vector2(-42f, 0f), new Vector2(490f, 44f), TextAlignmentOptions.Left);
-            _cardMissionDesc = UiKit.CreateTmp(tgtStrip, "MissionDesc", "Forge Mars x1", 22f, FontStyles.Normal, Palette.UiTextSecondary,
-                new Vector2(-42f, -38f), new Vector2(490f, 32f), TextAlignmentOptions.Left);
+            _cardMissionTitle = UiKit.CreateTmp(tgtStrip, "MissionTitle", "FIRST ORBIT", 36f, FontStyles.Bold, Palette.UiTextPrimary,
+                new Vector2(-36f, -1f), new Vector2(500f, 44f), TextAlignmentOptions.Left);
+            _cardMissionDesc = UiKit.CreateTmp(tgtStrip, "MissionDesc", "Forge Mars x1", 25f, FontStyles.Normal, Palette.UiTextSecondary,
+                new Vector2(-36f, -40f), new Vector2(500f, 36f), TextAlignmentOptions.Left);
             _cardMissionDesc.textWrappingMode = TextWrappingModes.NoWrap;
             _cardMissionDesc.overflowMode = TextOverflowModes.Ellipsis;
 
@@ -315,10 +315,10 @@ namespace CosmosMerge.UI
 
             var tabs = new (string goName, string label, Sprite icon, Color topCol, Color botCol, Color border, Color iconTint, Action onClick)[]
             {
-                ("OpenMapBtn", "LEVELS", SpriteFactory.GetMapIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenLevels?.Invoke()),
-                ("OpenAtlasBtn", "ATLAS", SpriteFactory.GetTelescopeIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenAtlas?.Invoke()),
-                ("OpenRanksBtn", "RANKS", SpriteFactory.GetTrophyIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenRanks?.Invoke()),
-                ("OpenVipMainBtn", "VIP", SpriteFactory.GetCrownIcon(), vipTop, vipBot, vipStroke, Palette.AccentGold, () => _onOpenVip?.Invoke()),
+                ("OpenMapBtn", Loc.Get("home.nav_levels"), SpriteFactory.GetMapIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenLevels?.Invoke()),
+                ("OpenAtlasBtn", Loc.Get("home.nav_atlas"), SpriteFactory.GetTelescopeIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenAtlas?.Invoke()),
+                ("OpenRanksBtn", Loc.Get("home.nav_ranks"), SpriteFactory.GetTrophyIcon(), navTop, navBot, Palette.GlassStrokeSubtle, Palette.IceBlue, () => _onOpenRanks?.Invoke()),
+                ("OpenVipMainBtn", Loc.Get("home.nav_vip"), SpriteFactory.GetCrownIcon(), vipTop, vipBot, vipStroke, Palette.AccentGold, () => _onOpenVip?.Invoke()),
             };
 
             float[] xs = { -366f, -122f, 122f, 366f };
@@ -329,25 +329,25 @@ namespace CosmosMerge.UI
                     td.topCol, td.botCol, td.border, Palette.GlassSpecularSubtle, 32);
                 tile.anchoredPosition = new Vector2(xs[i], 0f);
 
-                UiKit.CreateIconImage(tile, "Icon", td.icon, new Vector2(0f, 18f), new Vector2(62f, 62f), td.iconTint);
-                UiKit.CreateTmp(tile, "Label", td.label, 22f, FontStyles.Bold, Palette.UiTextPrimary,
-                    new Vector2(0f, -34f), new Vector2(200f, 32f));
+                UiKit.CreateIconImage(tile, "Icon", td.icon, new Vector2(0f, 18f), new Vector2(60f, 60f), td.iconTint);
+                UiKit.CreateTmp(tile, "Label", td.label, 24f, FontStyles.Bold, Palette.UiTextPrimary,
+                    new Vector2(0f, -35f), new Vector2(204f, 34f));
 
                 if (td.goName == "OpenAtlasBtn")
                 {
-                    var badge = UiKit.CreateRoundedPanel(tile, "AtlasBadge", new Vector2(0.5f, 0.5f), new Vector2(92f, 30f),
-                        Palette.NeonCyan, 15);
-                    badge.anchoredPosition = new Vector2(66f, 44f);
-                    _atlasDockBadge = UiKit.CreateTmp(badge, "Txt", "2/33", 18f, FontStyles.Bold, Palette.SpaceDeep,
-                        Vector2.zero, new Vector2(84f, 24f));
+                    var badge = UiKit.CreateRoundedPanel(tile, "AtlasBadge", new Vector2(0.5f, 0.5f), new Vector2(102f, 32f),
+                        Palette.NeonCyan, 16);
+                    badge.anchoredPosition = new Vector2(62f, 44f);
+                    _atlasDockBadge = UiKit.CreateTmp(badge, "Txt", "2/33", 22f, FontStyles.Bold, Palette.SpaceDeep,
+                        Vector2.zero, new Vector2(96f, 28f));
                 }
                 else if (td.goName == "OpenVipMainBtn")
                 {
-                    var badge = UiKit.CreateRoundedPanel(tile, "VipBadge", new Vector2(0.5f, 0.5f), new Vector2(66f, 30f),
-                        Palette.SuccessMint, 15);
-                    badge.anchoredPosition = new Vector2(72f, 44f);
-                    _vipDockBadgeTxt = UiKit.CreateTmp(badge, "Txt", "ON", 17f, FontStyles.Bold, Palette.SpaceDeep,
-                        Vector2.zero, new Vector2(58f, 24f));
+                    var badge = UiKit.CreateRoundedPanel(tile, "VipBadge", new Vector2(0.5f, 0.5f), new Vector2(74f, 32f),
+                        Palette.SuccessMint, 16);
+                    badge.anchoredPosition = new Vector2(68f, 44f);
+                    _vipDockBadgeTxt = UiKit.CreateTmp(badge, "Txt", "ON", 22f, FontStyles.Bold, Palette.SpaceDeep,
+                        Vector2.zero, new Vector2(66f, 28f));
                     _vipDockBadgeGo = badge.gameObject;
                     _vipDockBadgeGo.SetActive(false);
                 }
@@ -461,17 +461,17 @@ namespace CosmosMerge.UI
                 float x = (i - 2) * step;
 
                 var slot = UiKit.CreateRoundedPanel(_evoRow, $"EvoPill_{tIdx}", new Vector2(0.5f, 0.5f),
-                    new Vector2(126f, 120f),
+                    new Vector2(142f, 126f),
                     highlighted ? new Color(0.22f, 0.74f, 0.97f, 0.22f) : Color.clear, 24);
                 slot.anchoredPosition = new Vector2(x, 0f);
 
                 var img = UiKit.CreateIconImage(slot, "Orb", SpriteFactory.GetTierSprite(theme.themeId, t),
-                    new Vector2(0f, 12f), new Vector2(orbSizes[i], orbSizes[i]));
+                    new Vector2(0f, 14f), new Vector2(orbSizes[i], orbSizes[i]));
                 img.color = Color.white;
 
-                var lbl = UiKit.CreateTmp(slot, "TierName", t.displayName, 17f, FontStyles.Bold,
+                var lbl = UiKit.CreateTmp(slot, "TierName", t.displayName, 22f, FontStyles.Bold,
                     highlighted ? Palette.IceBlue : Palette.UiTextSecondary,
-                    new Vector2(0f, -45f), new Vector2(122f, 26f));
+                    new Vector2(0f, -47f), new Vector2(140f, 30f));
                 lbl.textWrappingMode = TextWrappingModes.NoWrap;
                 lbl.overflowMode = TextOverflowModes.Ellipsis;
 

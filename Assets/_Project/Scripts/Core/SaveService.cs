@@ -28,6 +28,8 @@ namespace CosmosMerge.Core
         public bool hasAcceptedPrivacyAndAgeGate;
         public bool hapticsEnabled = true;
         public bool reducedMotion;
+        public bool colorblindTierBadges;
+        public bool largeText;
         public bool isMusicMuted;
         public int selectedMusicTrack;
         public float musicVolume = 0.78f;
@@ -373,6 +375,18 @@ namespace CosmosMerge.Core
             SaveLocal(alsoSyncCloud: false);
         }
 
+        public void SetColorblindTierBadges(bool enabled)
+        {
+            Data.colorblindTierBadges = enabled;
+            SaveLocal(alsoSyncCloud: false);
+        }
+
+        public void SetLargeText(bool enabled)
+        {
+            Data.largeText = enabled;
+            SaveLocal(alsoSyncCloud: false);
+        }
+
         private async Task SyncFromCloudIfEnabledAsync()
         {
             try
@@ -417,6 +431,8 @@ namespace CosmosMerge.Core
             local.hasCompletedFirstDropTutorial = local.hasCompletedFirstDropTutorial || cloud.hasCompletedFirstDropTutorial;
             local.hasAcceptedPrivacyAndAgeGate = local.hasAcceptedPrivacyAndAgeGate || cloud.hasAcceptedPrivacyAndAgeGate;
             local.reducedMotion = local.reducedMotion || cloud.reducedMotion;
+            local.colorblindTierBadges = local.colorblindTierBadges || cloud.colorblindTierBadges;
+            local.largeText = local.largeText || cloud.largeText;
 
             MergeIntListMax(ref local.levelStars, cloud.levelStars);
             MergeSetUnion(ref local.unlockedThemes, cloud.unlockedThemes);

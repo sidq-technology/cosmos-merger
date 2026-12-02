@@ -555,5 +555,46 @@ namespace CosmosMerge.Tests
             Assert.Less(midNorm, topNorm);
             Assert.AreEqual(0f, endNorm, 0.001f);
         }
+
+        [Test]
+        public void Loc_ProvidesStringsAndLegalUrls()
+        {
+            Assert.IsFalse(string.IsNullOrEmpty(Loc.PrivacyPolicyUrl));
+            Assert.IsFalse(string.IsNullOrEmpty(Loc.TermsOfServiceUrl));
+            Assert.AreEqual("SETTINGS", Loc.Get("settings.title"));
+            Assert.AreEqual("PLAY LEVEL 8", Loc.Format("home.play_level", 8));
+        }
+
+        [Test]
+        public void Accessibility_TierBadgesAndLargeTextPersistAndMerge()
+        {
+            var go = new UnityEngine.GameObject("TestSave_Access");
+            try
+            {
+                var save = go.AddComponent<SaveService>();
+                save.InitializeForTests();
+                save.ResetAllProgress();
+
+                Assert.IsFalse(save.Data.colorblindTierBadges);
+                Assert.IsFalse(save.Data.largeText);
+                Assert.AreEqual(1f, CosmosMerge.UI.UiKit.GetTextScaleFactor(), 0.001f);
+
+                save.SetColorblindTierBadges(true);
+                save.SetLargeText(true);
+                Assert.IsTrue(save.Data.colorblindTierBadges);
+                Assert.IsTrue(save.Data.largeText);
+                Assert.Greater(CosmosMerge.UI.UiKit.GetTextScaleFactor(), 1.05f);
+
+                var local = new PlayerProgressData { schemaVersion = 2 };
+                var cloud = new PlayerProgressData { schemaVersion = 2, colorblindTierBadges = true, largeText = true };
+                SaveService.MergeCloudProgress(local, cloud);
+                Assert.IsTrue(local.colorblindTierBadges);
+                Assert.IsTrue(local.largeText);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }

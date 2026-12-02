@@ -59,6 +59,9 @@ namespace CosmosMerge.UI
             return outer;
         }
 
+        public static float GetTextScaleFactor()
+            => SaveService.Instance != null && SaveService.Instance.Data.largeText ? 1.12f : 1f;
+
         public static TextMeshProUGUI CreateTmp(RectTransform parent, string name, string text, float fontSize, FontStyles style, Color color, Vector2 pos, Vector2 size, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             var go = new GameObject(name);
@@ -68,13 +71,28 @@ namespace CosmosMerge.UI
             rt.anchoredPosition = pos;
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
+            float clamped = (fontSize > 2f && fontSize < 22f) ? 22f : fontSize;
             tmp.text = text;
-            tmp.fontSize = (fontSize > 2f && fontSize < 17f) ? 17f : fontSize;
+            tmp.fontSize = clamped;
             tmp.fontStyle = style;
             tmp.color = color;
             tmp.alignment = align;
             tmp.raycastTarget = false;
+
+            if (fontSize > 2f)
+            {
+                var scaler = go.AddComponent<UiScaledText>();
+                scaler.Configure(tmp, clamped);
+            }
             return tmp;
+        }
+
+        public static void RefreshAllScaledTexts()
+        {
+            float factor = GetTextScaleFactor();
+            var all = UnityEngine.Object.FindObjectsByType<UiScaledText>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < all.Length; i++)
+                all[i].ApplyScale(factor);
         }
 
         public static Image CreateIconImage(RectTransform parent, string name, Sprite sprite, Vector2 pos, Vector2 size, Color? tint = null)
@@ -394,6 +412,33 @@ namespace CosmosMerge.UI
             _shadow.sizeDelta = _self.sizeDelta + new Vector2(36f, 36f);
             _shadow.anchoredPosition = _self.anchoredPosition + new Vector2(0f, -8f);
             _shadow.localScale = _self.localScale;
+        }
+    }
+
+    /// <summary>Supports live accessibility font-size scaling across all created UI labels.</summary>
+    public class UiScaledText : MonoBehaviour
+    {
+        private TextMeshProUGUI _tmp;
+        private float _baseSize;
+
+        public void Configure(TextMeshProUGUI tmp, float baseSize)
+        {
+            _tmp = tmp;
+            _baseSize = baseSize;
+            ApplyScale(UiKit.GetTextScaleFactor());
+        }
+
+        public void ApplyScale(float factor)
+        {
+            if (_tmp == null || _baseSize <= 2f) return;
+            if (_tmp.enableAutoSizing)
+            {
+                _tmp.fontSizeMax = Mathf.Round(_baseSize * factor);
+            }
+            else
+            {
+                _tmp.fontSize = Mathf.Round(_baseSize * factor);
+            }
         }
     }
 }

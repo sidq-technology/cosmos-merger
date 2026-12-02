@@ -54,17 +54,20 @@ namespace CosmosMerge.UI
             // 1. 30-Level Map Modal
             _mapPanel = UiKit.CreatePanel(root, "LevelMapModal", Vector2.zero, Vector2.one, new Color(0.01f, 0.02f, 0.06f, 0.91f));
             var mapCard = CreateModalCard(_mapPanel, "MapCard", Palette.NeonCyan);
-            CreateModalHeader(mapCard, "ADVENTURE MAP", "30 CAMPAIGN LEVELS  •  3 WORLDS",
+            CreateModalHeader(mapCard, Loc.Get("map.title"), Loc.Get("map.subtitle"),
                 SpriteFactory.GetMapPinIcon(), Palette.NeonCyan, CloseAll);
-            _mapContent = CreateScrollList(mapCard, "MapScroll", new Vector2(0f, -38f), new Vector2(920f, 1272f));
+            _mapContent = CreateScrollList(mapCard, "MapScroll", new Vector2(0f, -20f), new Vector2(920f, 1236f));
             _mapScrollRect = _mapContent.GetComponentInParent<ScrollRect>();
 
-            // Subtle scroll cue beneath map list so players discover all 30 levels & Endless worlds
-            var scrollCue = UiKit.CreateRoundedPanel(mapCard, "MapScrollCue", new Vector2(0.5f, 0.5f),
-                new Vector2(880f, 38f), new Color(0.04f, 0.07f, 0.16f, 0.92f), 14);
-            scrollCue.anchoredPosition = new Vector2(0f, -714f);
-            UiKit.CreateTmp(scrollCue, "CueTxt", "SCROLL DOWN FOR ALL 30 LEVELS & ENDLESS SANDBOX", 17f, FontStyles.Bold, Palette.UiTextMuted,
-                Vector2.zero, new Vector2(860f, 30f));
+            // Prominent scroll cue beneath map list so players clearly discover all 30 levels & Endless worlds
+            var scrollCue = UiKit.CreateGlassPanel(mapCard, "MapScrollCue", new Vector2(0.5f, 0.5f),
+                new Vector2(888f, 52f),
+                new Color(0.06f, 0.14f, 0.28f, 0.96f),
+                new Color(0.03f, 0.07f, 0.16f, 0.98f),
+                Palette.GlassStrokeFocus, Palette.GlassSpecularSubtle, 18);
+            scrollCue.anchoredPosition = new Vector2(0f, -706f);
+            UiKit.CreateTmp(scrollCue, "CueTxt", Loc.Get("map.scroll_cue"), 22f, FontStyles.Bold, Palette.IceBlue,
+                Vector2.zero, new Vector2(860f, 40f));
 
             _mapPanel.gameObject.SetActive(false);
 
@@ -259,9 +262,9 @@ namespace CosmosMerge.UI
                 Color strokeCol = isCurrent ? Palette.GlassStrokeFocus : Palette.GlassStrokeSubtle;
 
                 var row = UiKit.CreateGlassPanel(_mapContent, $"LvlRow_{lvl.levelNumber}",
-                    new Vector2(0.5f, 0.5f), new Vector2(876f, 120f),
+                    new Vector2(0.5f, 0.5f), new Vector2(876f, 140f),
                     bgTop, bgBot, strokeCol, Palette.GlassSpecularSubtle, 24);
-                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 120f;
+                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 140f;
 
                 var theme = BuildTempTheme(lvl.themeId);
                 var targetTier = theme.GetTier(lvl.targetTierIndex);
@@ -270,33 +273,35 @@ namespace CosmosMerge.UI
                     : SpriteFactory.GetTierSprite(theme.themeId, targetTier);
                 UnityEngine.Object.Destroy(theme);
 
-                UiKit.CreateIconImage(row, "TargetIcon", targetSp, new Vector2(-372f, 0f), new Vector2(84f, 84f),
+                UiKit.CreateIconImage(row, "TargetIcon", targetSp, new Vector2(-374f, 0f), new Vector2(84f, 84f),
                     canPlay ? (lvl.objectiveKind == ObjectiveKind.MeltCryoIce ? Palette.IceBlue : Color.white) : new Color(0.5f, 0.5f, 0.5f, 0.55f));
 
                 var titleTmp = UiKit.CreateTmp(row, "Title", $"LV {lvl.levelNumber}: {lvl.levelTitle.ToUpperInvariant()}",
-                    23f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
-                    new Vector2(-104f, 24f), new Vector2(416f, 34f), TextAlignmentOptions.Left);
+                    27f, FontStyles.Bold, canPlay ? Palette.UiTextPrimary : Palette.UiTextMuted,
+                    new Vector2(-102f, 24f), new Vector2(418f, 56f), TextAlignmentOptions.Left);
+                titleTmp.textWrappingMode = TextWrappingModes.Normal;
                 titleTmp.enableAutoSizing = true;
-                titleTmp.fontSizeMin = 18f;
-                titleTmp.fontSizeMax = 23f;
+                titleTmp.fontSizeMin = 24f;
+                titleTmp.fontSizeMax = 27f;
 
                 string cleanSummary = (lvl.objectiveSummary ?? "")
                     .Replace(" Before Time Runs Out!", "")
-                    .Replace(" Before Drops Run Out!", "");
+                    .Replace(" Before Drops Run Out!", "")
+                    .Replace(" via Nearby Merges!", "");
                 string goalLine = $"{cleanSummary}  •  +{lvl.coinReward}C";
-                var subTmp = UiKit.CreateTmp(row, "Sub", goalLine, 18f, FontStyles.Normal,
+                var subTmp = UiKit.CreateTmp(row, "Sub", goalLine, 22f, FontStyles.Normal,
                     canPlay ? Palette.UiTextSecondary : Palette.UiTextMuted,
-                    new Vector2(-104f, -18f), new Vector2(416f, 32f), TextAlignmentOptions.Left);
+                    new Vector2(-102f, -32f), new Vector2(418f, 36f), TextAlignmentOptions.Left);
                 subTmp.textWrappingMode = TextWrappingModes.NoWrap;
                 subTmp.overflowMode = TextOverflowModes.Ellipsis;
 
                 if (isCurrent)
                 {
                     var curPill = UiKit.CreateRoundedPanel(row, "CurrentTag", new Vector2(0.5f, 0.5f),
-                        new Vector2(128f, 26f), Palette.NeonCyan, 13);
-                    curPill.anchoredPosition = new Vector2(190f, 24f);
-                    UiKit.CreateTmp(curPill, "CurTxt", "CURRENT", 17f, FontStyles.Bold, Palette.SpaceDeep,
-                        Vector2.zero, new Vector2(120f, 24f));
+                        new Vector2(144f, 34f), Palette.NeonCyan, 16);
+                    curPill.anchoredPosition = new Vector2(194f, 28f);
+                    UiKit.CreateTmp(curPill, "CurTxt", Loc.Get("map.current"), 22f, FontStyles.Bold, Palette.SpaceDeep,
+                        Vector2.zero, new Vector2(136f, 28f));
                 }
                 else
                 {
@@ -305,7 +310,7 @@ namespace CosmosMerge.UI
                     {
                         Color sCol = s < stars ? Palette.AccentGold : new Color(0.35f, 0.42f, 0.56f, 0.30f);
                         UiKit.CreateIconImage(row, $"Star_{s}", starSp,
-                            new Vector2(154f + s * 36f, 24f), new Vector2(28f, 28f), sCol);
+                            new Vector2(158f + s * 36f, 28f), new Vector2(30f, 30f), sCol);
                     }
                 }
 
@@ -313,7 +318,7 @@ namespace CosmosMerge.UI
                     ? $"{Mathf.CeilToInt(lvl.timeLimitSeconds)}s RUSH"
                     : (lvl.playStyle == LevelPlayStyle.BossFinale
                         ? $"BOSS • {lvl.maxDrops}"
-                        : (lvl.maxDrops > 0 ? $"{lvl.maxDrops} DROPS" : "RELAXED"));
+                        : (lvl.maxDrops > 0 ? $"{lvl.maxDrops} DROPS" : Loc.Get("map.relaxed")));
                 Color tagBg = lvl.playStyle == LevelPlayStyle.TimerRush
                     ? new Color(0.96f, 0.62f, 0.04f, 0.22f)
                     : (lvl.playStyle == LevelPlayStyle.BossFinale
@@ -324,15 +329,18 @@ namespace CosmosMerge.UI
                     : (lvl.playStyle == LevelPlayStyle.BossFinale
                         ? Palette.IceBlue
                         : (lvl.maxDrops > 0 ? Palette.IceBlue : Palette.UiTextSecondary));
-                var tagPill = UiKit.CreateRoundedPanel(row, "ModeTag", new Vector2(0.5f, 0.5f), new Vector2(136f, 28f), tagBg, 14);
-                tagPill.anchoredPosition = new Vector2(190f, -20f);
-                UiKit.CreateTmp(tagPill, "ModeTxt", modeTag, 17f, FontStyles.Bold, tagTxtCol,
-                    Vector2.zero, new Vector2(128f, 24f));
+                var tagPill = UiKit.CreateRoundedPanel(row, "ModeTag", new Vector2(0.5f, 0.5f), new Vector2(148f, 34f), tagBg, 16);
+                tagPill.anchoredPosition = new Vector2(194f, -26f);
+                var tagTxt = UiKit.CreateTmp(tagPill, "ModeTxt", modeTag, 22f, FontStyles.Bold, tagTxtCol,
+                    Vector2.zero, new Vector2(140f, 28f));
+                tagTxt.enableAutoSizing = true;
+                tagTxt.fontSizeMin = 19f;
+                tagTxt.fontSizeMax = 22f;
 
                 int capturedLevel = lvl.levelNumber;
                 if (canPlay)
                 {
-                    UiKit.CreateTactile3DButton(row, "GoBtn", "PLAY",
+                    UiKit.CreateTactile3DButton(row, "GoBtn", Loc.Get("map.play"),
                         Palette.MintTop, Palette.MintBot, Palette.MintLip,
                         new Color(0.5f, 1f, 0.8f, 0.5f), Palette.SpaceDeep,
                         new Vector2(348f, -2f), new Vector2(140f, 70f), () =>
